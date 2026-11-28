@@ -12,24 +12,63 @@ import {
   typography,
 } from "@/constants/theme";
 import AppHeader from "@/components/ui/AppHeader";
-import { getTripById } from "@/services/trips";
+import {
+  deleteTrip,
+  getTripById,
+  getTripVehicles,
+  updateTrip,
+} from "@/services/trips";
+import { useAuth } from "@/contexts/AuthContext";
 import type { TripResponse } from "@/types/trip";
-
-//? Static roster — design phase. Logic pass replaces this with GET /:tripId/vehicles
-const ROSTER = [
-  { id: "1", name: "Yug Jain", role: "Host", vehicle: "Car" },
-  { id: "2", name: "Tony Stark", role: "Driver", vehicle: "Motorcycle" },
-  { id: "3", name: "Peter Parker", role: "Driver", vehicle: "Transit" },
-];
+import type { VehicleResponse } from "@/types/vehicles";
 
 export default function DetailsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const [trip, setTrip] = useState<TripResponse | null>(null);
+  const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
+  const { user } = useAuth();
   const router = useRouter();
+
+  const isCreator =
+    trip != null && user != null && trip.createdBy === user.userId;
+
+  const handleStartTrip = async () => {
+    if (!tripId) return;
+    try {
+      await updateTrip(tripId, { status: "active" });
+      getTripById(tripId).then(setTrip);
+    } catch (error) {
+      console.log(
+        "START FAILED:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  };
+
+  const handleDeleteTrip = async () => {
+    if (!tripId) return;
+    try {
+      await deleteTrip(tripId);
+      router.replace("/trips");
+    } catch (error) {
+      console.log(
+        "DELETE FAILED:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  };
 
   useEffect(() => {
     if (!tripId) return;
-    getTripById(tripId).then(setTrip).catch(console.log);
+    Promise.all([
+      getTripById(tripId).then(setTrip),
+      getTripVehicles(tripId).then(setVehicles),
+    ]).catch((error) =>
+      console.log(
+        "LOBBY FAILED:",
+        error instanceof Error ? error.message : error,
+      ),
+    );
   }, [tripId]);
 
   return (
@@ -65,28 +104,24 @@ export default function DetailsScreen() {
           <Text style={[globalStyles.h3, styles.sectionTitle]}>
             Travel Group
           </Text>
-          {ROSTER.map((member) => (
-            <View key={member.id} style={styles.rosterRow}>
+          {vehicles.map((vehicle) => (
+            <View key={vehicle.vehicleId} style={styles.rosterRow}>
               <View style={styles.memberAvatar}>
                 <Text style={styles.memberAvatarText}>
-                  {member.name.charAt(0)}
+                  {vehicle.username.charAt(0)}
                 </Text>
               </View>
               <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>{member.name}</Text>
-                <Text style={styles.memberMeta}>{member.vehicle}</Text>
+                <Text style={styles.memberName}>{vehicle.username}</Text>
+                <Text style={styles.memberMeta}>{vehicle.type}</Text>
               </View>
               <View style={styles.memberStatus}>
-                {member.role === "Host" && (
+                {vehicle.driverId === trip?.createdBy && (
                   <View style={styles.hostPill}>
                     <Text style={styles.hostPillText}>HOST</Text>
                   </View>
                 )}
-                <Feather
-                  name="radio"
-                  size={12}
-                  color={colors.tertiary}
-                />
+                <Feather name="radio" size={12} color={colors.tertiary} />
               </View>
             </View>
           ))}
@@ -101,7 +136,18 @@ export default function DetailsScreen() {
           <Feather name="chevron-right" size={14} color={colors.tertiary} />
         </Pressable>
 
-        <PrimaryActions />
+        {isCreator && trip?.status !== "active" && (
+          <View style={styles.actionsColumn}>
+            <Pressable style={styles.startButton} onPress={handleStartTrip}>
+              <Feather name="play" size={16} color={colors.neutral.white} />
+              <Text style={styles.startButtonText}>Start Trip</Text>
+            </Pressable>
+            <Pressable style={styles.deleteButton} onPress={handleDeleteTrip}>
+              <Feather name="trash-2" size={16} color={colors.secondary} />
+              <Text style={styles.deleteButtonText}>Delete Trip</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.telemetryBanner}>
           <Feather name="radio" size={14} color={colors.tertiary} />
@@ -112,22 +158,6 @@ export default function DetailsScreen() {
         </View>
       </ScrollView>
     </SafeAreaView>
-  );
-}
-
-//? Static primary actions — Start Trip + Delete wired in the logic pass
-function PrimaryActions() {
-  return (
-    <View style={styles.actionsColumn}>
-      <Pressable style={styles.startButton}>
-        <Feather name="play" size={16} color={colors.neutral.white} />
-        <Text style={styles.startButtonText}>Start Trip</Text>
-      </Pressable>
-      <Pressable style={styles.deleteButton}>
-        <Feather name="trash-2" size={16} color={colors.secondary} />
-        <Text style={styles.deleteButtonText}>Delete Trip</Text>
-      </Pressable>
-    </View>
   );
 }
 

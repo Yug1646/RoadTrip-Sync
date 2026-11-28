@@ -3,8 +3,10 @@ import type {
   JoinTripPayload,
   Trip,
   TripResponse,
+  UpdateTripPayload,
 } from "@/types/trip";
 import { apiFetch } from "./api";
+import type { VehicleResponse } from "@/types/vehicles";
 
 function toTrip(response: TripResponse): Trip {
   return {
@@ -24,8 +26,14 @@ export async function getMyTrips(): Promise<Trip[]> {
   return data.map(toTrip);
 }
 
-export async function getTripById(tripId:string):Promise<TripResponse>{
-  return apiFetch<TripResponse>(`/api/trips/${tripId}`)
+export async function getTripById(tripId: string): Promise<TripResponse> {
+  return apiFetch<TripResponse>(`/api/trips/${tripId}`);
+}
+
+export async function getTripVehicles(
+  tripId: string,
+): Promise<VehicleResponse[]> {
+  return apiFetch<VehicleResponse[]>(`/api/trips/${tripId}/vehicles`);
 }
 
 export async function createTrip(
@@ -44,3 +52,16 @@ export async function joinTrip(payload: JoinTripPayload): Promise<unknown> {
   });
 }
 
+export async function updateTrip(
+  tripId: string,
+  payload: UpdateTripPayload,
+): Promise<TripResponse> {
+  return apiFetch<TripResponse>(`/api/trips/${tripId}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function deleteTrip(tripId: string): Promise<void> {
+  await apiFetch<void>(`/api/trips/${tripId}`, { method: "DELETE" });
+}

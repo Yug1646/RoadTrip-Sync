@@ -26,7 +26,8 @@ import Feather from "@expo/vector-icons/Feather";
 import { apiFetch } from "@/services/api";
 import { saveToken } from "@/services/token";
 import { connectSocket } from "@/services/socket";
- "@/services/socket"
+import { useAuth } from "@/contexts/AuthContext";
+import type { UserProfile } from "@/types/user";
 
 type Mode = "login" | "signup";
 
@@ -35,7 +36,7 @@ type AuthScreenProps = {
 };
 
 type AuthResponse = {
-  user?: unknown;
+  user: UserProfile;
   token: string;
 };
 
@@ -45,6 +46,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const { signIn } = useAuth();
   const router = useRouter();
 
   const handleContinue = async () => {
@@ -59,6 +61,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
           body: JSON.stringify({ email, username, password }),
         });
         saveToken(response.token);
+        signIn(response.user);
         connectSocket();
         console.log("Register Success", response);
       } else {
@@ -67,6 +70,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
           body: JSON.stringify({ email, password }),
         });
         saveToken(response.token);
+        signIn(response.user);
         connectSocket();
         console.log("Login Success", response);
       }

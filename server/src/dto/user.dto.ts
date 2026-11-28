@@ -9,7 +9,7 @@ export const toUserResponse = (user: {
 });
 
 export const toUserProfileResponse = (user: {
+  id: number;
   username: string;
   email: string;
-  // TODO: Add rest of the details after phase 5
-}) => ({ username: user.username, email: user.email });
+}) => ({ userId: user.id, username: user.username, email: user.email });

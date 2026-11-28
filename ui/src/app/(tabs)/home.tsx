@@ -18,20 +18,20 @@ import {
   typography,
 } from "@/constants/theme";
 import TripCard from "@/components/trips/TripCard";
+import { useAuth } from "@/contexts/AuthContext";
 import type { Trip } from "@/types/trip";
 
 //? Services
 import { apiFetch } from "@/services/api";
-import { getCurrentUser } from "@/services/users";
 import { getMyTrips } from "@/services/trips";
 
 type HealthResponse = { status: string };
 
 export default function HomeScreen() {
   const [joinCode, setJoinCode] = useState("");
-  const [username, setUsername] = useState("");
   const [trips, setTrips] = useState<Trip[]>([]);
   const [refreshing, setRefreshing] = useState(false);
+  const { user } = useAuth();
   const router = useRouter();
 
   const loadHome = useCallback(async () => {
@@ -40,16 +40,6 @@ export default function HomeScreen() {
       console.log("SUCCESS:", data);
     } catch (error) {
       console.log("FAILED:", error instanceof Error ? error.message : error);
-    }
-
-    try {
-      const user = await getCurrentUser();
-      setUsername(user.username);
-    } catch (error) {
-      console.log(
-        "User Failed:",
-        error instanceof Error ? error.message : error,
-      );
     }
 
     try {
@@ -99,7 +89,7 @@ export default function HomeScreen() {
         <View style={styles.greetingBlock}>
           <Text style={globalStyles.h1}>
             {greeting},{"\n"}
-            {username}
+            {user?.username}
           </Text>
           <Text style={globalStyles.body}>Ready for your next trip?</Text>
         </View>

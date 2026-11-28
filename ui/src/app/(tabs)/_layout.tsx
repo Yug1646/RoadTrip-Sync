@@ -7,6 +7,7 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Tabs } from "expo-router";
 import { Image } from "expo-image";
 import { Text, View, StyleSheet } from "react-native";
+import { useAuth } from "@/contexts/AuthContext";
 
 function HeaderTitle({ title }: { title: string }) {
   return (
@@ -24,9 +25,12 @@ function HeaderTitle({ title }: { title: string }) {
 }
 
 function UserAvatar() {
+  const { user } = useAuth();
   return (
     <View style={styles.avatar}>
-      <Text style={styles.avatarText}>Y</Text>
+      <Text style={styles.avatarText}>
+        {user ? user.username.charAt(0) : "?"}
+      </Text>
     </View>
   );
 }
@@ -45,30 +49,33 @@ export default function TabLayout() {
       <Tabs.Screen
         name="home"
         options={{
+          title: "Home",
           headerTitle: () => <HeaderTitle title="Home" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="compass" size={size} colors={color} />
+            <Feather name="compass" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />
       <Tabs.Screen
         name="trips"
         options={{
+          title: "Trips",
           headerTitle: () => <HeaderTitle title="Trips" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="alt-route" size={size} colors={color} />
+            <MaterialIcons name="alt-route" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />
       <Tabs.Screen
         name="profile"
         options={{
+          title: "Profile",
           headerTitle: () => <HeaderTitle title="Profile" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="user" size={size} colors={color} />
+            <Feather name="user" size={size} color={typeof color === "string" ? color : colors.primary} />
           ),
         }}
       />

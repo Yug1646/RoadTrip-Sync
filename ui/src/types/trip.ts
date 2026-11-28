@@ -46,3 +46,10 @@ export type JoinTripPayload = {
   joinCode: string;
   type: TravelMode;
 };
+
+export type UpdateTripPayload = {
+  name?: string;
+  status?: TripStatus;
+  startLocation?: string;
+  endLocation?: string;
+};

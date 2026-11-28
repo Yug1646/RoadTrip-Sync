@@ -1,20 +1,27 @@
 import { eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import { vehicles } from "../../db/schema.js";
+import { users, vehicles } from "../../db/schema.js";
 import * as tripService from "../trips/trip.service.js";
 import { toVehicleResponse } from "../../dto/vehicle.dto.js";
 import { AppError } from "../../utils/AppError.js";
 import { findVehicleById } from "./vehicle.queries.js";
 import type { UpdateVehicleInput } from "./vehicle.schema.js";
 
-//? List vehicles by trip
+//? List vehicles by trip (with driver usernames)
 export const listVehiclesByTrip = async (tripId: number, userId: number) => {
   await tripService.getTripById(tripId, userId);
   const rows = await db
-    .select()
+    .select({
+      vehicleId: vehicles.id,
+      tripId: vehicles.tripId,
+      type: vehicles.type,
+      driverId: vehicles.driverId,
+      username: users.username,
+    })
     .from(vehicles)
+    .leftJoin(users, eq(vehicles.driverId, users.id))
     .where(eq(vehicles.tripId, tripId));
-  return rows.map(toVehicleResponse);
+  return rows;
 };
 
 //? Update vehicle (driver-only)

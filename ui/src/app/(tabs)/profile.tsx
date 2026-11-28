@@ -1,4 +1,5 @@
-import { useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { useFocusEffect, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import {
@@ -8,10 +9,11 @@ import {
   spacing,
   typography,
 } from "@/constants/theme";
-import { trips } from "@/data/trips";
 import { clearToken } from "@/services/token";
 import { disconnectSocket } from "@/services/socket";
-
+import { getMyTrips } from "@/services/trips";
+import { useAuth } from "@/contexts/AuthContext";
+import type { Trip } from "@/types/trip";
 const PREFERENCES = [
   {
     id: "my-trips",
@@ -36,11 +38,29 @@ const PREFERENCES = [
   },
 ];
 export default function ProfileScreen() {
-  
+  const [activeTrips, setActiveTrips] = useState<Trip[]>([]);
+  const { user, signOut } = useAuth();
   const router = useRouter();
-  const activeVehicles = trips.filter(
-    (trip) => trip.status === "active",
-  ).length;
+
+  const loadProfile = useCallback(async () => {
+    try {
+      const data = await getMyTrips();
+      setActiveTrips(data.filter((trip) => trip.status === "active"));
+    } catch (error) {
+      console.log(
+        "TRIPS FAILED:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadProfile();
+    }, [loadProfile]),
+  );
+
+  const activeVehicles = activeTrips.length;
 
   const stats = [
     { value: "12", label: "Convoy Days" },
@@ -50,7 +70,7 @@ export default function ProfileScreen() {
 
   const handleLogout = () => {
     disconnectSocket();
-    clearToken();
+    signOut();
     router.replace("/");
   };
 
@@ -63,14 +83,20 @@ export default function ProfileScreen() {
       <View style={styles.profileBlock}>
         <View style={styles.avatarWrap}>
           <View style={styles.avatar}>
-            <Text style={styles.avatarText}>Y</Text>
+            <Text style={styles.avatarText}>
+              {user ? user.username.charAt(0) : "?"}
+            </Text>
           </View>
           <View style={styles.editBadge}>
             <Feather name="edit-2" size={12} color={colors.neutral.white} />
           </View>
         </View>
-        <Text style={globalStyles.h2}>Yug Jain</Text>
-        <Text style={globalStyles.body}>yugjain@gmail.com</Text>
+        <Text style={globalStyles.h2}>
+          {user ? user.username : "Loading profile…"}
+        </Text>
+        <Text style={globalStyles.body}>
+          {user ? user.email : "Ready for your next trip"}
+        </Text>
         <View style={styles.modePill}>
           <Feather name="navigation" size={12} color={colors.secondary} />
           <Text style={styles.modePillText}>Preferred Mode: Car</Text>
