@@ -41,7 +41,6 @@ export default function JoinScreen() {
     );
   });
   const [mode, setMode] = useState<TravelMode>("car");
-  const [nickname, setNickname] = useState("");
   const [joinError, setJoinError] = useState<string | null>(null);
   const inputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   const router = useRouter();
@@ -80,8 +79,11 @@ export default function JoinScreen() {
   const handleJoin = async () => {
     if (!isCodeComplete) return;
     try {
-      await joinTrip({ joinCode: codeString, type: mode });
-      router.replace("/trip/details");
+      const response = await joinTrip({ joinCode: codeString, type: mode });
+      router.replace({
+        pathname: "/trip/details",
+        params: { tripId: String(response.trip.id) },
+      });
     } catch (error) {
       setJoinError(
         error instanceof Error ? error.message : "Something went wrong",
@@ -183,26 +185,6 @@ export default function JoinScreen() {
               );
             })}
           </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>Vehicle Nickname</Text>
-            <Text style={styles.labelHint}>Helps the team identify you</Text>
-            <View style={styles.inputWrap}>
-              <Feather
-                name="truck"
-                size={16}
-                color={colors.neutral.placeholder}
-              />
-              <TextInput
-                style={styles.input}
-                placeholder="e.g. Blue Subaru Forester"
-                placeholderTextColor={colors.neutral.placeholder}
-                value={nickname}
-                onChangeText={setNickname}
-              />
-            </View>
-          </View>
-
           <View style={styles.meshBanner}>
             <Feather name="radio" size={16} color={colors.tertiary} />
             <View style={styles.meshText}>

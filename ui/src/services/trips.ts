@@ -1,6 +1,7 @@
 import type {
   CreateTripPayload,
   JoinTripPayload,
+  JoinTripResponse,
   Trip,
   TripResponse,
   UpdateTripPayload,
@@ -45,8 +46,10 @@ export async function createTrip(
   });
 }
 
-export async function joinTrip(payload: JoinTripPayload): Promise<unknown> {
-  return apiFetch<unknown>("/api/trips/join", {
+export async function joinTrip(
+  payload: JoinTripPayload,
+): Promise<JoinTripResponse> {
+  return apiFetch<JoinTripResponse>("/api/trips/join", {
     method: "POST",
     body: JSON.stringify(payload),
   });

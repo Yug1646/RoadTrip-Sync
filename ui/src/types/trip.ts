@@ -1,3 +1,5 @@
+import type { VehicleResponse } from "./vehicles";
+
 export type TripStatus = "active" | "planned" | "completed";
 
 export type TravelMode =
@@ -45,6 +47,11 @@ export type CreateTripPayload = {
 export type JoinTripPayload = {
   joinCode: string;
   type: TravelMode;
+};
+
+export type JoinTripResponse = {
+  trip: TripResponse;
+  vehicle: VehicleResponse;
 };
 
 export type UpdateTripPayload = {

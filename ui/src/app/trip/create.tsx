@@ -35,36 +35,38 @@ export default function CreateScreen() {
   const [transitName, setTransitName] = useState("");
   const [created, setCreated] = useState(false);
   const [joinCode, setJoinCode] = useState("");
+  const [createdTripId, setCreatedTripId] = useState<string | null>(null);
   const router = useRouter();
 
   const selectedMode =
     MODE_OPTIONS.find((option) => option.value === mode) ?? MODE_OPTIONS[0];
 
   const handleCreate = async () => {
-  if (!tripName.trim() || !startLocation.trim() || !destination.trim())
-    return;
-  if (
-    (mode === "public_transport" || mode === "other") &&
-    !transitName.trim()
-  )
-    return;
+    if (!tripName.trim() || !startLocation.trim() || !destination.trim())
+      return;
+    if (
+      (mode === "public_transport" || mode === "other") &&
+      !transitName.trim()
+    )
+      return;
 
-  try {
-    const response = await createTrip({
-      name: tripName,
-      startLocation,
-      endLocation: destination,
-      type: mode,
-    });
-    setJoinCode(response.joinCode);
-    setCreated(true);
-  } catch (error) {
-    console.log(
-      "CREATE FAILED:",
-      error instanceof Error ? error.message : error,
-    );
-  }
-};
+    try {
+      const response = await createTrip({
+        name: tripName,
+        startLocation,
+        endLocation: destination,
+        type: mode,
+      });
+      setJoinCode(response.joinCode);
+      setCreatedTripId(String(response.id));
+      setCreated(true);
+    } catch (error) {
+      console.log(
+        "CREATE FAILED:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  };
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -89,7 +91,7 @@ export default function CreateScreen() {
             </View>
           </View>
 
-          <Text style={globalStyles.h1}>Route Blueprint</Text>
+          <Text style={globalStyles.h1}>Start a new Trip</Text>
           <Text style={globalStyles.body}>
             Set your waypoints, pick vehicle dynamics, and distribute the room
             sync code to fellow drivers.
@@ -317,7 +319,12 @@ export default function CreateScreen() {
 
                 <Pressable
                   style={styles.lobbyButton}
-                  onPress={() => router.push("/trip/details")}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/trip/details",
+                      params: { tripId: createdTripId ?? "" },
+                    })
+                  }
                 >
                   <Text style={styles.lobbyButtonText}>
                     Continue to Convoy Lobby
