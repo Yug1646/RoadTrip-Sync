@@ -201,9 +201,6 @@ export default function HomeScreen() {
           >
             <Text style={styles.ctaPrimaryText}>Create Convoy</Text>
           </Pressable>
-          <Pressable style={styles.ctaSecondary}>
-            <Text style={styles.ctaSecondaryText}>Learn More</Text>
-          </Pressable>
         </View>
       </View>
     </ScrollView>

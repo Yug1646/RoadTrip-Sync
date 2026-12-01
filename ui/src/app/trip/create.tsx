@@ -91,7 +91,7 @@ export default function CreateScreen() {
             </View>
           </View>
 
-          <Text style={globalStyles.h1}>Start a new Trip</Text>
+          <Text style={globalStyles.h1}>Start a Trip</Text>
           <Text style={globalStyles.body}>
             Set your waypoints, pick vehicle dynamics, and distribute the room
             sync code to fellow drivers.

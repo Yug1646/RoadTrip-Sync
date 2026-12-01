@@ -1,6 +1,12 @@
 import { Image } from "expo-image";
 import { Text, View, StyleSheet } from "react-native";
-import { borderRadius, colors, spacing, typography } from "@/constants/theme";
+import {
+  borderRadius,
+  colors,
+  spacing,
+  typography,
+} from "@/constants/theme";
+import UserAvatar from "@/components/ui/UserAvatar";
 
 type AppHeaderProps = {
   title: string;
@@ -17,10 +23,7 @@ export default function AppHeader({ title }: AppHeaderProps) {
         />
       </View>
       <Text style={styles.title}>{title}</Text>
-      <View style={styles.avatar}>
-        {/* User's profile photo or user's name first letter should be there */}
-        <Text style={styles.avatarText}>Y</Text>
-      </View>
+      <UserAvatar />
     </View>
   );
 }
@@ -50,18 +53,5 @@ const styles = StyleSheet.create({
     fontSize: typography.size.lg,
     fontFamily: typography.fontFamily.bold,
     color: colors.primary,
-  },
-  avatar: {
-    width: 34,
-    height: 34,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.secondary,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  avatarText: {
-    fontSize: typography.size.sm,
-    fontFamily: typography.fontFamily.bold,
-    color: colors.neutral.white,
   },
 });

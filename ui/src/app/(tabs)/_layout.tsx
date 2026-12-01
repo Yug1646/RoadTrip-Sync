@@ -1,13 +1,10 @@
-/*
-  TODO: Replace placeholder logo mark and initials avatar with real assets
-*/
 import { colors, borderRadius, spacing, typography } from "@/constants/theme";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { Tabs } from "expo-router";
 import { Image } from "expo-image";
 import { Text, View, StyleSheet } from "react-native";
-import { useAuth } from "@/contexts/AuthContext";
+import UserAvatar from "@/components/ui/UserAvatar";
 
 function HeaderTitle({ title }: { title: string }) {
   return (
@@ -20,17 +17,6 @@ function HeaderTitle({ title }: { title: string }) {
         />
       </View>
       <Text style={styles.headerTitleText}>{title}</Text>
-    </View>
-  );
-}
-
-function UserAvatar() {
-  const { user } = useAuth();
-  return (
-    <View style={styles.avatar}>
-      <Text style={styles.avatarText}>
-        {user ? user.username.charAt(0) : "?"}
-      </Text>
     </View>
   );
 }
@@ -53,7 +39,11 @@ export default function TabLayout() {
           headerTitle: () => <HeaderTitle title="Home" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="compass" size={size} color={typeof color === "string" ? color : colors.primary} />
+            <Feather
+              name="compass"
+              size={size}
+              color={typeof color === "string" ? color : colors.primary}
+            />
           ),
         }}
       />
@@ -64,7 +54,11 @@ export default function TabLayout() {
           headerTitle: () => <HeaderTitle title="Trips" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <MaterialIcons name="alt-route" size={size} color={typeof color === "string" ? color : colors.primary} />
+            <MaterialIcons
+              name="alt-route"
+              size={size}
+              color={typeof color === "string" ? color : colors.primary}
+            />
           ),
         }}
       />
@@ -75,7 +69,11 @@ export default function TabLayout() {
           headerTitle: () => <HeaderTitle title="Profile" />,
           headerRight: () => <UserAvatar />,
           tabBarIcon: ({ color, size }) => (
-            <Feather name="user" size={size} color={typeof color === "string" ? color : colors.primary} />
+            <Feather
+              name="user"
+              size={size}
+              color={typeof color === "string" ? color : colors.primary}
+            />
           ),
         }}
       />
