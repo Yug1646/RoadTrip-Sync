@@ -101,7 +101,11 @@ export default function CreateScreen() {
             <View style={styles.field}>
               <View style={styles.labelRow}>
                 <Text style={styles.label}>Trip Name</Text>
-                <Text style={styles.labelHint}>Convoy Title</Text>
+                <Feather
+                  name="flag"
+                  size={16}
+                  color={colors.neutral.placeholder}
+                />
               </View>
               <View style={styles.inputWrap}>
                 <Feather
@@ -111,7 +115,7 @@ export default function CreateScreen() {
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="Pacific Coast Highway Run"
+                  placeholder="Trip Title"
                   placeholderTextColor={colors.neutral.placeholder}
                   value={tripName}
                   onChangeText={setTripName}
@@ -136,7 +140,7 @@ export default function CreateScreen() {
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="San Francisco, CA (Ferry Building)"
+                  placeholder="Search starting point"
                   placeholderTextColor={colors.neutral.placeholder}
                   value={startLocation}
                   onChangeText={setStartLocation}
@@ -161,7 +165,7 @@ export default function CreateScreen() {
                 />
                 <TextInput
                   style={styles.input}
-                  placeholder="Big Sur River Inn, CA"
+                  placeholder="Search destination"
                   placeholderTextColor={colors.neutral.placeholder}
                   value={destination}
                   onChangeText={setDestination}
@@ -226,7 +230,7 @@ export default function CreateScreen() {
                   />
                   <TextInput
                     style={styles.input}
-                    placeholder="e.g. Golden Gate Bus 101"
+                    placeholder="Enter route or vehicle name"
                     placeholderTextColor={colors.neutral.placeholder}
                     value={transitName}
                     onChangeText={setTransitName}

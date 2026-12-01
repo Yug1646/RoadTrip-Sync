@@ -84,7 +84,6 @@ export default function HomeScreen() {
         />
       }
     >
-      {/* Greeting View */}
       <View style={styles.greetingRow}>
         <View style={styles.greetingBlock}>
           <Text style={globalStyles.h1}>
@@ -95,7 +94,6 @@ export default function HomeScreen() {
         </View>
       </View>
 
-      {/* Start trip view */}
       <Pressable
         style={styles.startCard}
         onPress={() => router.push("/trip/create")}
@@ -114,7 +112,6 @@ export default function HomeScreen() {
         </View>
       </Pressable>
 
-      {/* Join Trip view */}
       <View style={styles.joinCard}>
         <View style={styles.joinHeader}>
           <View style={styles.joinIconTile}>

@@ -49,8 +49,14 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   const { signIn } = useAuth();
   const router = useRouter();
 
+  const handleUsernameChange = (text: string) => {
+    const sanitized = text.replace(/[^a-zA-Z]/g, "");
+    setUsername(sanitized);
+  };
+
   const handleContinue = async () => {
     if (mode === "signup" && !username.trim()) return;
+    if (mode === "signup" && username.trim().length < 3) return;
     if (!email.trim() || !password.trim()) return;
     if (mode === "signup" && password.trim().length < 8) return;
 
@@ -147,11 +153,12 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
                 </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="e.g. convoy_lead"
+                  placeholder="Enter username"
                   placeholderTextColor={colors.neutral.placeholder}
                   autoCapitalize="none"
+                  autoCorrect={false}
                   value={username}
-                  onChangeText={setUsername}
+                  onChangeText={handleUsernameChange}
                 />
               </View>
             </View>
@@ -169,7 +176,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
               </View>
               <TextInput
                 style={styles.input}
-                placeholder="navigator@roadtripsync.io"
+                placeholder="Enter your email"
                 placeholderTextColor={colors.neutral.placeholder}
                 autoCapitalize="none"
                 keyboardType="email-address"
