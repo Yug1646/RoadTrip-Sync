@@ -3,6 +3,7 @@
     "name": "RoadTrip Sync",
     "slug": "roadtrip-sync",
     "version": "1.0.0",
+    "icon": "./assets/images/icon.png",
     "orientation": "portrait",
     "scheme": "roadtripsync",
     "userInterfaceStyle": "automatic",

@@ -4,6 +4,9 @@ import type { Server as HttpServer } from "node:http";
 
 let io: Server;
 
+//? Room names are plain strings: joining and broadcasting must use the exact same one
+const tripRoom = (tripId: number) => `trip:${tripId}`;
+
 export function initSocketServer(httpServer: HttpServer) {
   io = new Server(httpServer, {
     cors: { origin: "*" },
@@ -27,15 +30,16 @@ export function initSocketServer(httpServer: HttpServer) {
     });
 
     socket.on("trip:join", ({ tripId }) => {
-      socket.join(`trip: ${tripId}`);
+      const room = tripRoom(tripId);
+      socket.join(room);
       socket.data.tripId = tripId;
-      socket.to(`trip: ${tripId}`).emit("member:joined", {
+      socket.to(room).emit("member:joined", {
         userId: socket.data.userId,
       });
     });
 
     socket.on("location:update", ({ tripId, lat, lng }) => {
-      socket.to(`trip:${tripId}`).emit("location:update", {
+      socket.to(tripRoom(tripId)).emit("location:update", {
         userId: socket.data.userId,
         lat,
         lng,
