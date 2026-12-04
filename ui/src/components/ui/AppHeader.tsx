@@ -17,7 +17,7 @@ export default function AppHeader({ title }: AppHeaderProps) {
     <View style={styles.row}>
       <View style={styles.logo}>
         <Image
-          source={require("../../../assets/images/appLogo.png")}
+          source={require("../../../assets/images/logo.png")}
           style={styles.logoImage}
           contentFit="fill"
         />
@@ -45,8 +45,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   logoImage: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
   },
   title: {
     flex: 1,

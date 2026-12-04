@@ -11,7 +11,7 @@ function HeaderTitle({ title }: { title: string }) {
     <View style={styles.headerTitleRow}>
       <View style={styles.logoMark}>
         <Image
-          source={require("../../../assets/images/appLogo.png")}
+          source={require("../../../assets/images/logo.png")}
           style={styles.logoImage}
           contentFit="fill"
         />
@@ -98,8 +98,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   logoImage: {
-    width: 28,
-    height: 28,
+    width: 24,
+    height: 24,
   },
   headerTitleText: {
     fontSize: typography.size.lg,

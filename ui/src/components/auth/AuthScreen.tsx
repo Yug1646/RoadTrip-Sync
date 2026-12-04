@@ -7,6 +7,7 @@ import {
   KeyboardAvoidingView,
   Text,
   Pressable,
+  ScrollView,
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -20,6 +21,7 @@ import {
   typography,
 } from "@/constants/theme";
 import PrimaryButton from "@/components/PrimaryButton";
+import LogoTile from "@/components/ui/LogoTile";
 import Feather from "@expo/vector-icons/Feather";
 
 //? Services
@@ -46,6 +48,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
   const { signIn } = useAuth();
   const router = useRouter();
 
@@ -55,10 +58,19 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   };
 
   const handleContinue = async () => {
-    if (mode === "signup" && !username.trim()) return;
-    if (mode === "signup" && username.trim().length < 3) return;
-    if (!email.trim() || !password.trim()) return;
-    if (mode === "signup" && password.trim().length < 8) return;
+    setAuthError(null);
+    if (mode === "signup" && username.trim().length < 3) {
+      setAuthError("Username must be at least 3 letters");
+      return;
+    }
+    if (!email.trim() || !password.trim()) {
+      setAuthError("Please fill in all fields");
+      return;
+    }
+    if (mode === "signup" && password.trim().length < 8) {
+      setAuthError("Password must be at least 8 characters");
+      return;
+    }
 
     try {
       if (mode === "signup") {
@@ -83,9 +95,8 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
       if (Platform.OS !== "web") router.dismissAll();
       router.replace("/home");
     } catch (error) {
-      console.log(
-        "Auth Failed",
-        error instanceof Error ? error.message : error,
+      setAuthError(
+        error instanceof Error ? error.message : "Something went wrong",
       );
     }
   };
@@ -96,151 +107,164 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
         behavior={Platform.OS === "ios" ? "padding" : undefined}
         style={styles.screen}
       >
-        {/* ---------- ADD LOGO ---------- */}
-        <Text style={[globalStyles.h1, styles.title]}>RoadTrip Sync</Text>
-        <Text style={[globalStyles.body, styles.subtitle]}>
-          Coordinate stops, telemetry and live convoy navigation
-        </Text>
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <LogoTile />
+          <Text style={[globalStyles.h1, styles.title]}>RoadTrip Sync</Text>
+          <Text style={[globalStyles.body, styles.subtitle]}>
+            Coordinate stops, telemetry and live convoy navigation
+          </Text>
 
-        {/* SLIDER VIEW */}
-        <View style={styles.sliderTrack}>
-          <Pressable
-            style={[
-              styles.sliderOption,
-              mode === "login" && styles.sliderActive,
-            ]}
-            onPress={() => setMode("login")}
-          >
-            <Text
+          {/* SLIDER VIEW */}
+          <View style={styles.sliderTrack}>
+            <Pressable
               style={[
-                styles.sliderText,
-                mode === "login" && styles.sliderTextActive,
+                styles.sliderOption,
+                mode === "login" && styles.sliderActive,
               ]}
+              onPress={() => setMode("login")}
             >
-              Log In
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[
-              styles.sliderOption,
-              mode === "signup" && styles.sliderActive,
-            ]}
-            onPress={() => setMode("signup")}
-          >
-            <Text
+              <Text
+                style={[
+                  styles.sliderText,
+                  mode === "login" && styles.sliderTextActive,
+                ]}
+              >
+                Log In
+              </Text>
+            </Pressable>
+            <Pressable
               style={[
-                styles.sliderText,
-                mode === "signup" && styles.sliderTextActive,
+                styles.sliderOption,
+                mode === "signup" && styles.sliderActive,
               ]}
+              onPress={() => setMode("signup")}
             >
-              Sign Up
-            </Text>
-          </Pressable>
-        </View>
+              <Text
+                style={[
+                  styles.sliderText,
+                  mode === "signup" && styles.sliderTextActive,
+                ]}
+              >
+                Sign Up
+              </Text>
+            </Pressable>
+          </View>
 
-        {/* INPUT FIELD FORMS */}
-        <View style={[globalStyles.card, styles.form]}>
-          {mode === "signup" && (
+          {/* INPUT FIELD FORMS */}
+          <View style={[globalStyles.card, styles.form]}>
+            {mode === "signup" && (
+              <View style={styles.field}>
+                <Text style={globalStyles.body}>Username</Text>
+                <View style={styles.inputWrap}>
+                  <View style={styles.leadingIcon}>
+                    <Feather
+                      name="user"
+                      size={16}
+                      color={colors.neutral.placeholder}
+                    />
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    placeholder="Enter username"
+                    placeholderTextColor={colors.neutral.placeholder}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    value={username}
+                    onChangeText={handleUsernameChange}
+                  />
+                </View>
+              </View>
+            )}
+
             <View style={styles.field}>
-              <Text style={globalStyles.body}>Username</Text>
+              <Text style={globalStyles.body}>Email</Text>
               <View style={styles.inputWrap}>
                 <View style={styles.leadingIcon}>
                   <Feather
-                    name="user"
+                    name="mail"
                     size={16}
                     color={colors.neutral.placeholder}
                   />
                 </View>
                 <TextInput
                   style={styles.input}
-                  placeholder="Enter username"
+                  placeholder="Enter your email"
                   placeholderTextColor={colors.neutral.placeholder}
                   autoCapitalize="none"
-                  autoCorrect={false}
-                  value={username}
-                  onChangeText={handleUsernameChange}
+                  keyboardType="email-address"
+                  value={email}
+                  onChangeText={setEmail}
                 />
               </View>
             </View>
-          )}
 
-          <View style={styles.field}>
-            <Text style={globalStyles.body}>Email</Text>
-            <View style={styles.inputWrap}>
-              <View style={styles.leadingIcon}>
-                <Feather
-                  name="mail"
-                  size={16}
-                  color={colors.neutral.placeholder}
-                />
+            <View style={styles.field}>
+              <View style={styles.labelRow}>
+                <Text style={globalStyles.body}>Password</Text>
+                <Pressable>
+                  <Text style={styles.forgotLink}>Forgot password?</Text>
+                </Pressable>
               </View>
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your email"
-                placeholderTextColor={colors.neutral.placeholder}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                value={email}
-                onChangeText={setEmail}
-              />
+              <View style={styles.inputWrap}>
+                <View style={styles.leadingIcon}>
+                  <Feather
+                    name="lock"
+                    size={16}
+                    color={colors.neutral.placeholder}
+                  />
+                </View>
+                <TextInput
+                  style={styles.input}
+                  placeholder="At least 8 characters"
+                  placeholderTextColor={colors.neutral.placeholder}
+                  secureTextEntry={!showPassword}
+                  value={password}
+                  onChangeText={setPassword}
+                />
+                <Pressable
+                  style={styles.eyeButton}
+                  onPress={() => setShowPassword((s) => !s)}
+                >
+                  <Feather
+                    name={showPassword ? "eye-off" : "eye"}
+                    size={18}
+                    color={colors.neutral.placeholder}
+                  />
+                </Pressable>
+              </View>
             </View>
+
+            {authError && (
+              <View style={styles.errorBanner}>
+                <Feather name="alert-circle" size={14} color={colors.danger} />
+                <Text style={styles.errorText}>{authError}</Text>
+              </View>
+            )}
+
+            <PrimaryButton
+              label={mode === "login" ? "Log In" : "Create Account"}
+              onPress={handleContinue}
+              icon={
+                <Feather
+                  name={mode === "login" ? "log-in" : "plus-circle"}
+                  size={16}
+                  color={colors.neutral.white}
+                />
+              }
+            />
           </View>
 
-          <View style={styles.field}>
-            <View style={styles.labelRow}>
-              <Text style={globalStyles.body}>Password</Text>
-              <Pressable>
-                <Text style={styles.forgotLink}>Forgot password?</Text>
-              </Pressable>
-            </View>
-            <View style={styles.inputWrap}>
-              <View style={styles.leadingIcon}>
-                <Feather
-                  name="lock"
-                  size={16}
-                  color={colors.neutral.placeholder}
-                />
-              </View>
-              <TextInput
-                style={styles.input}
-                placeholder="At least 8 characters"
-                placeholderTextColor={colors.neutral.placeholder}
-                secureTextEntry={!showPassword}
-                value={password}
-                onChangeText={setPassword}
-              />
-              <Pressable
-                style={styles.eyeButton}
-                onPress={() => setShowPassword((s) => !s)}
-              >
-                <Feather
-                  name={showPassword ? "eye-off" : "eye"}
-                  size={18}
-                  color={colors.neutral.placeholder}
-                />
-              </Pressable>
-            </View>
+          <View style={styles.banner}>
+            <Feather name="shield" size={14} color={colors.secondary} />
+            <Text style={styles.bannerText}>
+              Designed for group drivers and road convoys.
+            </Text>
           </View>
-
-          <PrimaryButton
-            label={mode === "login" ? "Log In" : "Create Account"}
-            onPress={handleContinue}
-            icon={
-              <Feather
-                name={mode === "login" ? "log-in" : "plus-circle"}
-                size={16}
-                color={colors.neutral.white}
-              />
-            }
-          />
-        </View>
-
-        <View style={styles.banner}>
-          <Feather name="shield" size={14} color={colors.secondary} />
-          <Text style={styles.bannerText}>
-            Designed for group drivers and road convoys.
-          </Text>
-        </View>
+        </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -253,9 +277,29 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
     padding: spacing.lg,
     gap: spacing.md,
-    justifyContent: "center",
+  },
+  errorBanner: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.dangerLight,
+    borderWidth: 1,
+    borderColor: colors.danger,
+    borderRadius: borderRadius.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  errorText: {
+    flex: 1,
+    fontSize: typography.size.xs,
+    fontFamily: typography.fontFamily.medium,
+    color: colors.danger,
   },
   banner: {
     flexDirection: "row",

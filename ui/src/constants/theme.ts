@@ -10,6 +10,10 @@ export const colors = {
   secondaryLight: "#FFF0EB",
   tertiaryLight: "#EBF5F8",
 
+  // Feedback (Errors & destructive actions)
+  danger: "#DC2626",
+  dangerLight: "#FEE2E2",
+
   // Neutrals & Structure
   neutral: {
     title: "#0F172A", // High-contrast headings
