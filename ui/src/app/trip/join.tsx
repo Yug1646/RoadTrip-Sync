@@ -16,12 +16,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   borderRadius,
   colors,
-  globalStyles,
   spacing,
   typography,
 } from "@/constants/theme";
 import { MODE_OPTIONS } from "@/constants/modes";
 import AppHeader from "@/components/ui/AppHeader";
+import Banner from "@/components/ui/Banner";
 import type { TravelMode } from "@/types/trip";
 import { joinTrip } from "@/services/trips";
 
@@ -49,6 +49,7 @@ export default function JoinScreen() {
   const isCodeComplete = codeString.length === CODE_LENGTH;
 
   const handleChange = (index: number, text: string) => {
+    setJoinError(null);
     const chars = text.replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     const next = [...code];
 
@@ -75,9 +76,10 @@ export default function JoinScreen() {
     setCode(next);
     inputRefs.current[index - 1]?.focus();
   };
-
+  
   const handleJoin = async () => {
     if (!isCodeComplete) return;
+    setJoinError(null);
     try {
       const response = await joinTrip({ joinCode: codeString, type: mode });
       router.replace({
@@ -125,26 +127,8 @@ export default function JoinScreen() {
             ))}
           </View>
 
-          {isCodeComplete ? (
-            <View style={styles.previewCard}>
-              <View style={styles.previewHeader}>
-                <Text style={globalStyles.h3}>Pacific Coast Cruise</Text>
-                <View style={styles.verifiedPill}>
-                  <Feather
-                    name="check-circle"
-                    size={12}
-                    color={colors.tertiary}
-                  />
-                  <Text style={styles.verifiedPillText}>Verified</Text>
-                </View>
-              </View>
-              <Text style={globalStyles.body}>
-                Organizer: Yug • 4 vehicles in convoy
-              </Text>
-              <Text style={styles.previewHint}>
-                Wrong trip? Ask the host to resend the code.
-              </Text>
-            </View>
+          {joinError ? (
+            <Banner message={joinError} />
           ) : (
             <Text style={styles.codeHint}>
               Enter the {CODE_LENGTH}-character code shared by your organizer.
@@ -256,37 +240,6 @@ const styles = StyleSheet.create({
     fontSize: typography.size.xs,
     color: colors.neutral.body,
   },
-  previewCard: {
-    backgroundColor: colors.neutral.card,
-    borderWidth: 1,
-    borderColor: colors.neutral.border,
-    borderRadius: borderRadius.lg,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  previewHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  verifiedPill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.tertiaryLight,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  verifiedPillText: {
-    fontSize: typography.size.xs,
-    color: colors.tertiary,
-    fontFamily: typography.fontFamily.medium,
-  },
-  previewHint: {
-    fontSize: typography.size.xs,
-    color: colors.neutral.placeholder,
-  },
   modeGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
@@ -318,33 +271,6 @@ const styles = StyleSheet.create({
   modeCellTextActive: {
     fontFamily: typography.fontFamily.bold,
     color: colors.secondary,
-  },
-  field: {
-    gap: spacing.xs,
-  },
-  label: {
-    fontSize: typography.size.sm,
-    fontFamily: typography.fontFamily.semibold,
-    color: colors.primary,
-  },
-  labelHint: {
-    fontSize: typography.size.xs,
-    color: colors.neutral.body,
-    marginBottom: spacing.xs,
-  },
-  inputWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    backgroundColor: colors.tertiaryLight,
-    borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.md,
-  },
-  input: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    fontSize: typography.size.sm,
-    color: colors.primary,
   },
   meshBanner: {
     flexDirection: "row",

@@ -22,6 +22,7 @@ import {
 } from "@/constants/theme";
 import PrimaryButton from "@/components/PrimaryButton";
 import LogoTile from "@/components/ui/LogoTile";
+import Banner from "@/components/ui/Banner";
 import Feather from "@expo/vector-icons/Feather";
 
 //? Services
@@ -238,12 +239,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
               </View>
             </View>
 
-            {authError && (
-              <View style={styles.errorBanner}>
-                <Feather name="alert-circle" size={14} color={colors.danger} />
-                <Text style={styles.errorText}>{authError}</Text>
-              </View>
-            )}
+            {authError && <Banner message={authError} />}
 
             <PrimaryButton
               label={mode === "login" ? "Log In" : "Create Account"}
@@ -283,23 +279,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     padding: spacing.lg,
     gap: spacing.md,
-  },
-  errorBanner: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.dangerLight,
-    borderWidth: 1,
-    borderColor: colors.danger,
-    borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  errorText: {
-    flex: 1,
-    fontSize: typography.size.xs,
-    fontFamily: typography.fontFamily.medium,
-    color: colors.danger,
   },
   banner: {
     flexDirection: "row",

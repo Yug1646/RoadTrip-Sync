@@ -8,6 +8,7 @@ import {
 } from "react";
 import { loadToken, clearToken } from "@/services/token";
 import { getCurrentUser } from "@/services/users";
+import { ApiError } from "@/services/api";
 import type { UserProfile } from "@/types/user";
 
 type AuthContextType = {
@@ -33,8 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (token) {
         try {
           setUser(await getCurrentUser());
-        } catch {
-          clearToken(); // stale/expired token → treat as logged out
+        } catch (error) {
+          // Only a rejected token means logged out; an unreachable server keeps it
+          if (error instanceof ApiError && error.status === 401) {
+            clearToken();
+          }
         }
       }
       setIsAuthReady(true);

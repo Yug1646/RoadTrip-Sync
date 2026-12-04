@@ -1,4 +1,4 @@
-//? Convoy Lobby — trip info, roster, start/delete actions (static roster until logic pass)
+//? Convoy Lobby — trip info, roster, start/delete actions
 import { useEffect, useState } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
@@ -12,6 +12,7 @@ import {
   typography,
 } from "@/constants/theme";
 import AppHeader from "@/components/ui/AppHeader";
+import Banner from "@/components/ui/Banner";
 import {
   deleteTrip,
   getTripById,
@@ -26,6 +27,11 @@ export default function DetailsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const [trip, setTrip] = useState<TripResponse | null>(null);
   const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<"start" | "delete" | null>(
+    null,
+  );
+  const [notice, setNotice] = useState<string | null>(null);
   const { user } = useAuth();
   const router = useRouter();
 
@@ -34,29 +40,42 @@ export default function DetailsScreen() {
 
   const handleStartTrip = async () => {
     if (!tripId) return;
+    setActionError(null);
+    setBusyAction("start");
     try {
-      await updateTrip(tripId, { status: "active" });
-      getTripById(tripId).then(setTrip);
+      const updated = await updateTrip(tripId, { status: "active" });
+      setTrip(updated);
+      setNotice("Trip started");
     } catch (error) {
-      console.log(
-        "START FAILED:",
-        error instanceof Error ? error.message : error,
+      setActionError(
+        error instanceof Error ? error.message : "Something went wrong",
       );
+    } finally {
+      setBusyAction(null);
     }
   };
 
   const handleDeleteTrip = async () => {
     if (!tripId) return;
+    setActionError(null);
+    setBusyAction("delete");
     try {
       await deleteTrip(tripId);
       router.replace("/trips");
     } catch (error) {
-      console.log(
-        "DELETE FAILED:",
-        error instanceof Error ? error.message : error,
+      setActionError(
+        error instanceof Error ? error.message : "Something went wrong",
       );
+    } finally {
+      setBusyAction(null);
     }
   };
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   useEffect(() => {
     if (!tripId) return;
@@ -138,16 +157,29 @@ export default function DetailsScreen() {
 
         {isCreator && trip?.status !== "active" && (
           <View style={styles.actionsColumn}>
-            <Pressable style={styles.startButton} onPress={handleStartTrip}>
+            <Pressable
+              style={styles.startButton}
+              onPress={handleStartTrip}
+              disabled={busyAction !== null}
+            >
               <Feather name="play" size={16} color={colors.neutral.white} />
-              <Text style={styles.startButtonText}>Start Trip</Text>
+              <Text style={styles.startButtonText}>
+                {busyAction === "start" ? "Starting…" : "Start Trip"}
+              </Text>
             </Pressable>
-            <Pressable style={styles.deleteButton} onPress={handleDeleteTrip}>
+            <Pressable
+              style={styles.deleteButton}
+              onPress={handleDeleteTrip}
+              disabled={busyAction !== null}
+            >
               <Feather name="trash-2" size={16} color={colors.secondary} />
               <Text style={styles.deleteButtonText}>Delete Trip</Text>
             </Pressable>
+            {actionError && <Banner message={actionError} />}
           </View>
         )}
+
+        {notice && <Banner tone="success" message={notice} />}
 
         <View style={styles.telemetryBanner}>
           <Feather name="radio" size={14} color={colors.tertiary} />

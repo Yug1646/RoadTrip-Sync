@@ -13,6 +13,8 @@ export const colors = {
   // Feedback (Errors & destructive actions)
   danger: "#DC2626",
   dangerLight: "#FEE2E2",
+  success: "#15803D",
+  successLight: "#DCFCE7",
 
   // Neutrals & Structure
   neutral: {
