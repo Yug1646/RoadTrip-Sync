@@ -14,7 +14,7 @@ React Native + TypeScript app built with **Expo Router**. Frontend for the RoadT
 
 - **Auth is real end to end**: register/login against `/api/auth/*`, JWT stored via `services/token.ts` (SecureStore on native, localStorage on web), `apiFetch` auto-attaches `Authorization: Bearer <token>`, boot gate + route guard in the root layout, Log Out clears token + socket. Failed sign-ins show the server's message in an in-screen banner; usernames accept letters only, enforced the same way on client and server.
 - **AuthContext** (`contexts/AuthContext.tsx`): the logged-in user is fetched once per session and shared — Home greeting, Profile identity, and the avatar in every header read from context. The avatar taps through to Profile.
-- **Trips are dynamic**: Home (active trips) and Trips (searchable library) fetch `GET /api/trips` on focus; Create Trip POSTs for real and reveals the server-generated join code; Join Trip POSTs `/api/trips/join`; the server verifies the code and creates the vehicle row, and errors ("Invalid join code", "already joined") show in an in-screen banner. There is no trip preview before joining.
+- **Trips are dynamic**: Home (active trips) and Trips (searchable library) fetch `GET /api/trips` on focus; Create Trip POSTs for real and reveals the server-generated join code; Join Trip POSTs `/api/trips/join`; the server verifies the code and creates the vehicle row, and errors ("Invalid join code", "already joined") show in an in-screen banner. There is no trip preview before joining. After a successful join, a green "Joined <trip name>" message shows for a moment before the lobby opens.
 - **Convoy Lobby** (`/trip/details`): real trip data + vehicle roster (with driver usernames), creator-only Start Trip (`PATCH status: active`) and Delete Trip, hidden on active trips by design. Failures show in an in-screen banner, and a successful start shows "Trip started".
 - **Realtime**: Socket.IO attached to the Express HTTP server, JWT handshake auth, per-trip rooms named by one helper (`tripRoom()`), `member:joined` broadcast verified across two users. The Convoy Lobby does not join its room yet (parked), and `location:update` carries no real coordinates until Phase 6.
 - Shared components: `PrimaryButton`, `TripCard` (tap → lobby), `FilterChips`, `AppHeader` (logo + title + avatar), `UserAvatar` (context-driven, shared by the tab headers and `AppHeader`), `Banner` (inline error and success messages on Auth, Join and the Lobby).
@@ -24,7 +24,7 @@ React Native + TypeScript app built with **Expo Router**. Frontend for the RoadT
 
 - Expired tokens: on socket `connect_error` "Unauthorized", clear the token and return to `/auth` with a "session expired" message
 - Forgot Password screen: static UI only (the real reset flow needs an email service)
-- UX polish: join success banner, `//?` file headers
+- UX polish: `//?` file headers
 - Convoy Lobby: re-add socket room join on mount (`trip:join` + `member:joined` listener), including a plan for events missed during reconnects
 - Security: membership check in the socket `trip:join` handler
 - Offline: with no connection at startup the token is kept, but the app still sends you to the auth screen (no cached profile yet)

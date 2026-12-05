@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
@@ -42,6 +42,11 @@ export default function JoinScreen() {
   });
   const [mode, setMode] = useState<TravelMode>("car");
   const [joinError, setJoinError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [joinedTrip, setJoinedTrip] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const inputRefs = useRef<(ComponentRef<typeof TextInput> | null)[]>([]);
   const router = useRouter();
 
@@ -78,20 +83,32 @@ export default function JoinScreen() {
   };
   
   const handleJoin = async () => {
-    if (!isCodeComplete) return;
+    if (!isCodeComplete || busy || joinedTrip) return;
     setJoinError(null);
+    setBusy(true);
     try {
       const response = await joinTrip({ joinCode: codeString, type: mode });
-      router.replace({
-        pathname: "/trip/details",
-        params: { tripId: String(response.trip.id) },
-      });
+      setJoinedTrip({ id: String(response.trip.id), name: response.trip.name });
     } catch (error) {
       setJoinError(
         error instanceof Error ? error.message : "Something went wrong",
       );
+    } finally {
+      setBusy(false);
     }
   };
+
+  //? Show "Joined <trip>" first, then open the lobby; leaving the screen cancels it
+  useEffect(() => {
+    if (!joinedTrip) return;
+    const timer = setTimeout(() => {
+      router.replace({
+        pathname: "/trip/details",
+        params: { tripId: joinedTrip.id },
+      });
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [joinedTrip, router]);
 
   return (
     <SafeAreaView style={styles.screen}>
@@ -129,6 +146,8 @@ export default function JoinScreen() {
 
           {joinError ? (
             <Banner message={joinError} />
+          ) : joinedTrip ? (
+            <Banner tone="success" message={`Joined ${joinedTrip.name}`} />
           ) : (
             <Text style={styles.codeHint}>
               Enter the {CODE_LENGTH}-character code shared by your organizer.
@@ -180,9 +199,15 @@ export default function JoinScreen() {
             </View>
           </View>
 
-          <Pressable style={styles.joinButton} onPress={handleJoin}>
+          <Pressable
+            style={styles.joinButton}
+            onPress={handleJoin}
+            disabled={busy || joinedTrip !== null}
+          >
             <Feather name="log-in" size={16} color={colors.neutral.white} />
-            <Text style={styles.joinButtonText}>Join Trip & Enter Convoy</Text>
+            <Text style={styles.joinButtonText}>
+              {busy ? "Joining…" : "Join Trip & Enter Convoy"}
+            </Text>
           </Pressable>
 
           <Text style={styles.footerText}>
