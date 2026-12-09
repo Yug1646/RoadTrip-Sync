@@ -8,10 +8,11 @@ import {
 } from "@expo-google-fonts/plus-jakarta-sans";
 import { useEffect } from "react";
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+import { socket, disconnectSocket } from "@/services/socket";
 
 //? Route guard — lives inside AuthProvider so it can read the auth context
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const { isAuthReady, user } = useAuth();
+  const { isAuthReady, user, signOut, markSessionExpired } = useAuth();
   const segments = useSegments();
   const router = useRouter();
 
@@ -26,6 +27,23 @@ function AuthGate({ children }: { children: React.ReactNode }) {
       router.replace("/home");
     }
   }, [isAuthReady, user, segments]);
+
+   useEffect(() => {
+    const handleConnectError = (error: Error) => {
+      if (error.message === "Unauthorized") {
+        disconnectSocket();
+        markSessionExpired();
+        signOut();
+        router.replace("/auth");
+      } else {
+        console.log("SOCKET CONNECT FAILED:", error.message);
+      }
+    };
+    socket.on("connect_error", handleConnectError);
+    return () => {
+      socket.off("connect_error", handleConnectError);
+    };
+  }, [router, signOut, markSessionExpired]);
 
   return <>{children}</>;
 }

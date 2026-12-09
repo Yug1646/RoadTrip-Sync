@@ -1,3 +1,4 @@
+import * as tripService from "../modules/trips/trip.service.js";
 import { Server } from "socket.io";
 import { verifyToken } from "../utils/jwt.js";
 import type { Server as HttpServer } from "node:http";
@@ -29,17 +30,42 @@ export function initSocketServer(httpServer: HttpServer) {
       console.log("Client Disconnected: ", reason);
     });
 
-    socket.on("trip:join", ({ tripId }) => {
-      const room = tripRoom(tripId);
+    socket.on("trip:join", async ({ tripId }) => {
+      const numericTripId = Number(tripId);
+
+      try {
+        await tripService.getTripById(numericTripId, socket.data.userId);
+      } catch {
+        console.log(
+          `[socket] ${socket.id} REJECTED from trip:${numericTripId} (not a member)`,
+        );
+
+        socket.emit("trip:error", {
+          message: "You are not a member of this trip",
+        });
+        return;
+      }
+
+      const room = tripRoom(numericTripId);
+
       socket.join(room);
-      socket.data.tripId = tripId;
+      socket.data.tripId = numericTripId;
+
+      console.log(`[socket] User ${socket.data.userId} joined ${room}`);
+
       socket.to(room).emit("member:joined", {
         userId: socket.data.userId,
       });
     });
 
-    socket.on("location:update", ({ tripId, lat, lng }) => {
-      socket.to(tripRoom(tripId)).emit("location:update", {
+    socket.on("location:update", async ({ tripId, lat, lng }) => {
+      const numericTripId = Number(tripId);
+      try {
+        await tripService.getTripById(numericTripId, socket.data.userId);
+      } catch {
+        return;
+      }
+      socket.to(tripRoom(numericTripId)).emit("location:update", {
         userId: socket.data.userId,
         lat,
         lng,

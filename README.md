@@ -57,7 +57,7 @@ Frequent updates flow through the real-time layer; the database only stores each
 ```
 RoadTrip Sync/
 ├── collection/   Bruno / OpenCollection API requests
-├── ui/           React Native + TypeScript app (Expo) — Phase 4 scaffolded
+├── ui/           React Native + TypeScript app (Expo) — Phase 5: dynamic UI + realtime sockets done, GPS/maps next
 ├── server/       Node.js + TypeScript REST API (complete)
 └── docs/         Design documents
 ```

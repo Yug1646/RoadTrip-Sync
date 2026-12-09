@@ -22,16 +22,16 @@ import {
 import { useAuth } from "@/contexts/AuthContext";
 import type { TripResponse } from "@/types/trip";
 import type { VehicleResponse } from "@/types/vehicles";
+import { socket } from "@/services/socket";
 
 export default function DetailsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const [trip, setTrip] = useState<TripResponse | null>(null);
   const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<"start" | "delete" | null>(
-    null,
-  );
+  const [busyAction, setBusyAction] = useState<"start" | "delete" | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const { user } = useAuth();
   const router = useRouter();
 
@@ -72,22 +72,43 @@ export default function DetailsScreen() {
   };
 
   useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(null), 4000);
-    return () => clearTimeout(timer);
-  }, [notice]);
-
-  useEffect(() => {
     if (!tripId) return;
-    Promise.all([
-      getTripById(tripId).then(setTrip),
-      getTripVehicles(tripId).then(setVehicles),
-    ]).catch((error) =>
-      console.log(
-        "LOBBY FAILED:",
-        error instanceof Error ? error.message : error,
-      ),
-    );
+
+    setLoadError(null);
+    const handleTripError = (data: { message: string }) => {
+      console.log("JOIN REJECTED:", data.message);
+      setLoadError(data.message);
+    };
+    const joinRoom = () => {
+      console.log("Attempting to join trip:", tripId);
+      socket.emit("trip:join", { tripId });
+    };
+    const loadLobby = () => {
+      Promise.all([
+        getTripById(tripId).then(setTrip),
+        getTripVehicles(tripId).then(setVehicles),
+      ]).catch((error) => {
+        const message =
+          error instanceof Error ? error.message : "Something went wrong";
+        console.log("LOBBY FAILED:", message);
+        setLoadError(message);
+      });
+    };
+
+    socket.on("trip:error", handleTripError);
+    if (socket.connected) joinRoom();
+    loadLobby();
+
+    const handleReconnect = () => {
+      console.log("Reconnected — rejoining trip:", tripId);
+      joinRoom();
+      loadLobby();
+    };
+    socket.on("connect", handleReconnect);
+    return () => {
+      socket.off("trip:error", handleTripError);
+      socket.off("connect", handleReconnect);
+    };
   }, [tripId]);
 
   return (
@@ -115,6 +136,8 @@ export default function DetailsScreen() {
               </Pressable>
             </View>
           </View>
+        ) : loadError ? (
+          <Banner message={loadError} />
         ) : (
           <Text style={globalStyles.body}>Loading trip…</Text>
         )}

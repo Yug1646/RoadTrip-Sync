@@ -50,7 +50,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
-  const { signIn } = useAuth();
+  const { signIn, sessionExpired } = useAuth();
   const router = useRouter();
 
   const handleUsernameChange = (text: string) => {
@@ -239,7 +239,13 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
               </View>
             </View>
 
-            {authError && <Banner message={authError} />}
+            {(authError || sessionExpired) && (
+              <Banner
+                message={
+                  authError ?? "Session expired — please sign in again"
+                }
+              />
+            )}
 
             <PrimaryButton
               label={mode === "login" ? "Log In" : "Create Account"}
