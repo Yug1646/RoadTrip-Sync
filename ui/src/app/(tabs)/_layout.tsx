@@ -1,10 +1,15 @@
-import { colors, borderRadius, spacing, typography } from "@/constants/theme";
-import Feather from "@expo/vector-icons/Feather";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+//? React & React Native
+import { Text, View, StyleSheet } from "react-native";
+
+//? Expo
 import { Tabs } from "expo-router";
 import { Image } from "expo-image";
-import { Text, View, StyleSheet } from "react-native";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+//? Components & Styles
 import UserAvatar from "@/components/ui/UserAvatar";
+import Feather from "@expo/vector-icons/Feather";
+import { colors, borderRadius, spacing, typography } from "@/constants/theme";
 
 function HeaderTitle({ title }: { title: string }) {
   return (

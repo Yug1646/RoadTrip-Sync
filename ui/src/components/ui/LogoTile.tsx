@@ -1,6 +1,10 @@
-//? Logo tile — app logo in a white rounded card (Welcome and Auth screens)
-import { Image } from "expo-image";
+//? React & React Native
 import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+
+//? Expo
+import { Image } from "expo-image";
+
+//? Components & Styles
 import { colors } from "@/constants/theme";
 
 type LogoTileProps = {

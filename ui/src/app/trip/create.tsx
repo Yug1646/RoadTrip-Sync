@@ -1,7 +1,5 @@
+//? React & React Native
 import { useState } from "react";
-import { useRouter } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +11,14 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+//? Expo
+import { useRouter } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+//? Components & Styles
+import AppHeader from "@/components/ui/AppHeader";
 import {
   borderRadius,
   colors,
@@ -20,11 +26,12 @@ import {
   spacing,
   typography,
 } from "@/constants/theme";
-import { MODE_OPTIONS } from "@/constants/modes";
-import AppHeader from "@/components/ui/AppHeader";
 
 //? Services
+import { MODE_OPTIONS } from "@/constants/modes";
 import { createTrip } from "@/services/trips";
+
+//? Types
 import type { TravelMode } from "@/types/trip";
 
 export default function CreateScreen() {

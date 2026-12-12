@@ -1,6 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
-import { useRouter } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
+//? React & React Native
+import { useCallback, useState } from "react";
 import {
   Pressable,
   RefreshControl,
@@ -10,6 +9,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+
+//? Expo
+import { useRouter, useFocusEffect } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
+
+//? Components & Styles
 import {
   borderRadius,
   colors,
@@ -19,9 +24,12 @@ import {
 } from "@/constants/theme";
 import TripCard from "@/components/trips/TripCard";
 import FilterChips from "@/components/ui/FilterChips";
-import type { Trip, TripStatus } from "@/types/trip";
-import { useFocusEffect } from "expo-router";
+
+//? Services
 import { getMyTrips } from "@/services/trips";
+
+//? Types
+import type { Trip, TripStatus } from "@/types/trip";
 
 type Filter = "all" | TripStatus;
 

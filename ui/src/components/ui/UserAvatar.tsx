@@ -1,15 +1,24 @@
-//? Dynamic user avatar — shows the logged-in user's initial, taps to Profile
+//? React & React Native
 import { Pressable, Text, StyleSheet, View } from "react-native";
+
+//? Expo
 import { useRouter } from "expo-router";
-import { useAuth } from "@/contexts/AuthContext";
+
+//? Components & Styles
 import { borderRadius, colors, typography } from "@/constants/theme";
+
+//? Services
+import { useAuth } from "@/contexts/AuthContext";
 
 export default function UserAvatar() {
   const { user } = useAuth();
   const router = useRouter();
 
   return (
-    <Pressable onPress={() => router.navigate("/profile")} style={styles.avatar}>
+    <Pressable
+      onPress={() => router.navigate("/profile")}
+      style={styles.avatar}
+    >
       <Text style={styles.avatarText}>
         {user ? user.username.charAt(0) : "?"}
       </Text>

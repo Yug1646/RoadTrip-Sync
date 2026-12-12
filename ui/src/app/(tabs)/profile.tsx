@@ -1,7 +1,12 @@
+//? React & React Native
 import { useCallback, useState } from "react";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+//? Expo
 import { useFocusEffect, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+
+//? Components & Styles
 import {
   borderRadius,
   colors,
@@ -9,11 +14,15 @@ import {
   spacing,
   typography,
 } from "@/constants/theme";
-import { clearToken } from "@/services/token";
+
+//? Services
 import { disconnectSocket } from "@/services/socket";
 import { getMyTrips } from "@/services/trips";
 import { useAuth } from "@/contexts/AuthContext";
+
+//? Types
 import type { Trip } from "@/types/trip";
+
 const PREFERENCES = [
   {
     id: "my-trips",

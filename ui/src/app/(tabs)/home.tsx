@@ -1,6 +1,5 @@
+//? React & React Native
 import { useCallback, useState } from "react";
-import { useFocusEffect, useRouter } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
 import {
   Pressable,
   RefreshControl,
@@ -10,6 +9,12 @@ import {
   TextInput,
   View,
 } from "react-native";
+
+//? Expo
+import { useFocusEffect, useRouter } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
+
+//? Components & Styles
 import {
   borderRadius,
   colors,
@@ -18,12 +23,14 @@ import {
   typography,
 } from "@/constants/theme";
 import TripCard from "@/components/trips/TripCard";
-import { useAuth } from "@/contexts/AuthContext";
-import type { Trip } from "@/types/trip";
 
 //? Services
 import { apiFetch } from "@/services/api";
 import { getMyTrips } from "@/services/trips";
+import { useAuth } from "@/contexts/AuthContext";
+
+//? Types
+import type { Trip } from "@/types/trip";
 
 type HealthResponse = { status: string };
 

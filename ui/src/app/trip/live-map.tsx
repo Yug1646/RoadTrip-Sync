@@ -1,7 +1,11 @@
-//? Live Map — static shell. Mappls map + real socket data arrive in Phase 6
-import { SafeAreaView } from "react-native-safe-area-context";
-import Feather from "@expo/vector-icons/Feather";
+//? React & React Native
 import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+
+//? Expo
+import Feather from "@expo/vector-icons/Feather";
+
+//? Components & Styles
 import {
   borderRadius,
   colors,
@@ -10,6 +14,10 @@ import {
   typography,
 } from "@/constants/theme";
 import AppHeader from "@/components/ui/AppHeader";
+
+//? Services
+
+//? Types
 
 //? Static roster — design phase. Real positions arrive with sockets + GPS
 const ROSTER = [
@@ -53,22 +61,13 @@ export default function LiveMapScreen() {
                 <Text style={styles.memberMeta}>{member.vehicle}</Text>
               </View>
               <View
-                style={[
-                  styles.livePill,
-                  !member.live && styles.livePillOff,
-                ]}
+                style={[styles.livePill, !member.live && styles.livePillOff]}
               >
                 <View
-                  style={[
-                    styles.liveDot,
-                    !member.live && styles.liveDotOff,
-                  ]}
+                  style={[styles.liveDot, !member.live && styles.liveDotOff]}
                 />
                 <Text
-                  style={[
-                    styles.liveText,
-                    !member.live && styles.liveTextOff,
-                  ]}
+                  style={[styles.liveText, !member.live && styles.liveTextOff]}
                 >
                   {member.live ? "Live" : "Offline"}
                 </Text>

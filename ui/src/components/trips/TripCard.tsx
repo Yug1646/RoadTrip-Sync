@@ -1,5 +1,10 @@
-import { Feather } from "@expo/vector-icons";
+//? React & React Native
 import { Pressable, View, Text, StyleSheet } from "react-native";
+
+//? Expo
+import { Feather } from "@expo/vector-icons";
+
+//? Components & Styles
 import {
   borderRadius,
   colors,
@@ -7,6 +12,8 @@ import {
   spacing,
   typography,
 } from "@/constants/theme";
+
+//? Types
 import type { Trip, TripStatus } from "@/types/trip";
 
 const AVATAR_COLORS = [colors.primary, colors.secondary, colors.tertiary];
@@ -42,95 +49,101 @@ export default function TripCard({ trip, onPress }: TripCardProps) {
 
   return (
     <Pressable style={styles.card} onPress={onPress}>
-    <View>
-      <View style={styles.topRow}>
-        <View style={[styles.badge, { backgroundColor: badge.bg }]}>
-          {trip.status === "active" && (
-            <View style={[styles.badgeDot, { backgroundColor: badge.text }]} />
-          )}
-          {trip.status === "completed" && (
-            <Feather name="check-circle" size={12} color={badge.text} />
-          )}
-          <Text style={[styles.badgeText, { color: badge.text }]}>
-            {badge.label}
-          </Text>
-        </View>
-
-        <View style={styles.topRight}>
-          {trip.status === "active" ? (
-            <View style={styles.livePill}>
-              <Feather name="radio" size={12} color={colors.tertiary} />
-              <Text style={styles.livePillText}>Live Sync</Text>
-            </View>
-          ) : trip.dateLabel ? (
-            <View style={styles.metaRow}>
-              <Feather name="clock" size={12} color={colors.neutral.body} />
-              <Text style={styles.dateText}>{trip.dateLabel}</Text>
-            </View>
-          ) : null}
-          <Feather
-            name="chevron-right"
-            size={14}
-            color={colors.neutral.placeholder}
-          />
-        </View>
-      </View>
-
-      <View style={styles.titleRow}>
-        <View style={styles.titleBlock}>
-          <Text style={globalStyles.h3}>{trip.name}</Text>
-          <View style={styles.routeRow}>
-            <Feather name="map-pin" size={12} color={colors.neutral.body} />
-            <Text style={styles.routeText}>
-              {trip.startLocation} → {trip.endLocation}
+      <View>
+        <View style={styles.topRow}>
+          <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+            {trip.status === "active" && (
+              <View
+                style={[styles.badgeDot, { backgroundColor: badge.text }]}
+              />
+            )}
+            {trip.status === "completed" && (
+              <Feather name="check-circle" size={12} color={badge.text} />
+            )}
+            <Text style={[styles.badgeText, { color: badge.text }]}>
+              {badge.label}
             </Text>
           </View>
+
+          <View style={styles.topRight}>
+            {trip.status === "active" ? (
+              <View style={styles.livePill}>
+                <Feather name="radio" size={12} color={colors.tertiary} />
+                <Text style={styles.livePillText}>Live Sync</Text>
+              </View>
+            ) : trip.dateLabel ? (
+              <View style={styles.metaRow}>
+                <Feather name="clock" size={12} color={colors.neutral.body} />
+                <Text style={styles.dateText}>{trip.dateLabel}</Text>
+              </View>
+            ) : null}
+            <Feather
+              name="chevron-right"
+              size={14}
+              color={colors.neutral.placeholder}
+            />
+          </View>
         </View>
-        {trip.milesLeft != null && (
-          <View style={styles.milesBox}>
-            <Text style={styles.milesNumber}>{trip.milesLeft}</Text>
-            <Text style={styles.milesLabel}>MI LEFT</Text>
+
+        <View style={styles.titleRow}>
+          <View style={styles.titleBlock}>
+            <Text style={globalStyles.h3}>{trip.name}</Text>
+            <View style={styles.routeRow}>
+              <Feather name="map-pin" size={12} color={colors.neutral.body} />
+              <Text style={styles.routeText}>
+                {trip.startLocation} → {trip.endLocation}
+              </Text>
+            </View>
+          </View>
+          {trip.milesLeft != null && (
+            <View style={styles.milesBox}>
+              <Text style={styles.milesNumber}>{trip.milesLeft}</Text>
+              <Text style={styles.milesLabel}>MI LEFT</Text>
+            </View>
+          )}
+        </View>
+
+        {(trip.footerText || trip.members) && (
+          <View style={styles.footer}>
+            <View style={styles.footerLeft}>
+              {trip.members && (
+                <View style={styles.avatarRow}>
+                  {trip.members.map((member, index) => (
+                    <View
+                      key={member.initial}
+                      style={[
+                        styles.avatar,
+                        {
+                          backgroundColor:
+                            AVATAR_COLORS[index % AVATAR_COLORS.length],
+                        },
+                      ]}
+                    >
+                      <Text style={styles.avatarText}>{member.initial}</Text>
+                    </View>
+                  ))}
+                  {trip.extraMembers != null && (
+                    <View style={[styles.avatar, styles.avatarExtra]}>
+                      <Text style={styles.avatarExtraText}>
+                        +{trip.extraMembers}
+                      </Text>
+                    </View>
+                  )}
+                </View>
+              )}
+              <Text style={styles.footerText}>{trip.footerText}</Text>
+            </View>
+            <View style={styles.footerAction}>
+              <Text style={styles.footerActionText}>{trip.footerAction}</Text>
+              <Feather
+                name="chevron-right"
+                size={14}
+                color={colors.secondary}
+              />
+            </View>
           </View>
         )}
       </View>
-
-      {(trip.footerText || trip.members) && (
-        <View style={styles.footer}>
-          <View style={styles.footerLeft}>
-            {trip.members && (
-              <View style={styles.avatarRow}>
-                {trip.members.map((member, index) => (
-                  <View
-                    key={member.initial}
-                    style={[
-                      styles.avatar,
-                      {
-                        backgroundColor:
-                          AVATAR_COLORS[index % AVATAR_COLORS.length],
-                      },
-                    ]}
-                  >
-                    <Text style={styles.avatarText}>{member.initial}</Text>
-                  </View>
-                ))}
-                {trip.extraMembers != null && (
-                  <View style={[styles.avatar, styles.avatarExtra]}>
-                    <Text style={styles.avatarExtraText}>
-                      +{trip.extraMembers}
-                    </Text>
-                  </View>
-                )}
-              </View>
-            )}
-            <Text style={styles.footerText}>{trip.footerText}</Text>
-          </View>
-          <View style={styles.footerAction}>
-            <Text style={styles.footerActionText}>{trip.footerAction}</Text>
-            <Feather name="chevron-right" size={14} color={colors.secondary} />
-          </View>
-        </View>
-      )}
-    </View>
     </Pressable>
   );
 }

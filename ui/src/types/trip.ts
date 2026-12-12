@@ -1,3 +1,4 @@
+//? Types
 import type { VehicleResponse } from "./vehicles";
 
 export type TripStatus = "active" | "planned" | "completed";

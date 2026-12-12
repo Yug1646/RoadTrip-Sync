@@ -1,4 +1,7 @@
+//? Services
 import { apiFetch } from "./api";
+
+//? Types
 import type { UpdateProfilePayload, UserProfile } from "@/types/user";
 
 export async function getCurrentUser(): Promise<UserProfile> {

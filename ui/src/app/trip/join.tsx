@@ -1,7 +1,5 @@
+//? React & React Native
 import { useEffect, useRef, useState, type ComponentRef } from "react";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -13,17 +11,23 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import {
-  borderRadius,
-  colors,
-  spacing,
-  typography,
-} from "@/constants/theme";
-import { MODE_OPTIONS } from "@/constants/modes";
+
+//? Expo
+import { useLocalSearchParams, useRouter } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
+import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+//? Components & Styles
+import { borderRadius, colors, spacing, typography } from "@/constants/theme";
 import AppHeader from "@/components/ui/AppHeader";
 import Banner from "@/components/ui/Banner";
-import type { TravelMode } from "@/types/trip";
+
+//? Services
+import { MODE_OPTIONS } from "@/constants/modes";
 import { joinTrip } from "@/services/trips";
+
+//? Types
+import type { TravelMode } from "@/types/trip";
 
 const CODE_LENGTH = 6;
 
@@ -81,7 +85,7 @@ export default function JoinScreen() {
     setCode(next);
     inputRefs.current[index - 1]?.focus();
   };
-  
+
   const handleJoin = async () => {
     if (!isCodeComplete || busy || joinedTrip) return;
     setJoinError(null);

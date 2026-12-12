@@ -1,4 +1,4 @@
-//? Auth context — single /me fetch per session, shared with every consumer
+//? React & React Native
 import {
   createContext,
   useContext,
@@ -6,10 +6,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
+
+//? Services
 import { connectSocket } from "@/services/socket";
 import { loadToken, clearToken } from "@/services/token";
 import { getCurrentUser } from "@/services/users";
 import { ApiError } from "@/services/api";
+
+//? Types
 import type { UserProfile } from "@/types/user";
 
 type AuthContextType = {
@@ -65,7 +69,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isAuthReady, sessionExpired, signIn, signOut, markSessionExpired }}
+      value={{
+        user,
+        isAuthReady,
+        sessionExpired,
+        signIn,
+        signOut,
+        markSessionExpired,
+      }}
     >
       {children}
     </AuthContext.Provider>

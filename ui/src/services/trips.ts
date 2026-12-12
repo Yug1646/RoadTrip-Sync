@@ -1,3 +1,7 @@
+//? Services
+import { apiFetch } from "./api";
+
+//? Types
 import type {
   CreateTripPayload,
   JoinTripPayload,
@@ -6,7 +10,6 @@ import type {
   TripResponse,
   UpdateTripPayload,
 } from "@/types/trip";
-import { apiFetch } from "./api";
 import type { VehicleResponse } from "@/types/vehicles";
 
 function toTrip(response: TripResponse): Trip {

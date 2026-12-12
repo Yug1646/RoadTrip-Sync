@@ -1,8 +1,11 @@
+//? React & React Native
 import { Text, View, StyleSheet } from "react-native";
-import { Link, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-//? ----- Components & Styles -----
+//? Expo
+import { Link, useRouter } from "expo-router";
+
+//? Components & Styles
 import PrimaryButton from "@/components/PrimaryButton";
 import LogoTile from "@/components/ui/LogoTile";
 import { colors, globalStyles, spacing } from "@/constants/theme";

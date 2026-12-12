@@ -1,3 +1,4 @@
+//? React & React Native
 import type { ReactNode } from "react";
 import { TouchableOpacity, Text, View, StyleSheet } from "react-native";
 

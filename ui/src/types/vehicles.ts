@@ -1,3 +1,4 @@
+//? Types
 import type { TravelMode } from "./trip";
 
 export type VehicleResponse = {

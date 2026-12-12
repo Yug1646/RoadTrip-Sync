@@ -1,4 +1,10 @@
+//? React & React Native
+import { useEffect } from "react";
+
+//? Expo
 import { Stack, useSegments, useRouter } from "expo-router";
+
+//? Component & Styles
 import {
   useFonts,
   PlusJakartaSans_400Regular,
@@ -6,11 +12,12 @@ import {
   PlusJakartaSans_600SemiBold,
   PlusJakartaSans_700Bold,
 } from "@expo-google-fonts/plus-jakarta-sans";
-import { useEffect } from "react";
-import { AuthProvider, useAuth } from "@/contexts/AuthContext";
-import { socket, disconnectSocket } from "@/services/socket";
 
-//? Route guard — lives inside AuthProvider so it can read the auth context
+//? Services
+import { socket, disconnectSocket } from "@/services/socket";
+import { AuthProvider, useAuth } from "@/contexts/AuthContext";
+
+// TODO: Route guard — lives inside AuthProvider
 function AuthGate({ children }: { children: React.ReactNode }) {
   const { isAuthReady, user, signOut, markSessionExpired } = useAuth();
   const segments = useSegments();
@@ -28,7 +35,7 @@ function AuthGate({ children }: { children: React.ReactNode }) {
     }
   }, [isAuthReady, user, segments]);
 
-   useEffect(() => {
+  useEffect(() => {
     const handleConnectError = (error: Error) => {
       if (error.message === "Unauthorized") {
         disconnectSocket();

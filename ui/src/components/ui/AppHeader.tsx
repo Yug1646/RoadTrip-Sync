@@ -1,13 +1,14 @@
-import { Image } from "expo-image";
+//? React & React Native
 import { Text, View, StyleSheet } from "react-native";
-import {
-  borderRadius,
-  colors,
-  spacing,
-  typography,
-} from "@/constants/theme";
-import UserAvatar from "@/components/ui/UserAvatar";
 
+//? Expo
+import { Image } from "expo-image";
+
+//? Components & Styles
+import UserAvatar from "@/components/ui/UserAvatar";
+import { borderRadius, colors, spacing, typography } from "@/constants/theme";
+
+//? Types
 type AppHeaderProps = {
   title: string;
 };

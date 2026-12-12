@@ -1,4 +1,7 @@
+//? React & React Native
 import { Pressable, ScrollView, StyleSheet, Text } from "react-native";
+
+//? Components & Styles
 import { borderRadius, colors, spacing, typography } from "@/constants/theme";
 
 type FilterChipsProps = {

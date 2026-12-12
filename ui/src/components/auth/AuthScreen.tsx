@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+//? React & React Native
 import { useState } from "react";
 import {
   Platform,
@@ -11,6 +11,9 @@ import {
   StyleSheet,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+//? Expo
+import { useRouter } from "expo-router";
 
 //? Components & Styles
 import {
@@ -30,6 +33,8 @@ import { apiFetch } from "@/services/api";
 import { saveToken } from "@/services/token";
 import { connectSocket } from "@/services/socket";
 import { useAuth } from "@/contexts/AuthContext";
+
+//? Types
 import type { UserProfile } from "@/types/user";
 
 type Mode = "login" | "signup";
@@ -241,9 +246,7 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
 
             {(authError || sessionExpired) && (
               <Banner
-                message={
-                  authError ?? "Session expired — please sign in again"
-                }
+                message={authError ?? "Session expired — please sign in again"}
               />
             )}
 

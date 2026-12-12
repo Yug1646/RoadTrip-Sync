@@ -1,6 +1,9 @@
-import type { ComponentProps } from "react";
+//? Components & Styles
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+
+//? Types
 import type { TravelMode } from "@/types/trip";
+import type { ComponentProps } from "react";
 
 type MaterialIconName = ComponentProps<typeof MaterialIcons>["name"];
 

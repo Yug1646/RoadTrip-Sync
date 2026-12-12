@@ -1,9 +1,14 @@
-//? Convoy Lobby — trip info, roster, start/delete actions
+//? React & React Native
 import { useEffect, useState } from "react";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import Feather from "@expo/vector-icons/Feather";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+//? Expo
+import { useLocalSearchParams, useRouter } from "expo-router";
+import Feather from "@expo/vector-icons/Feather";
+//? Components & Styles
+import AppHeader from "@/components/ui/AppHeader";
+import Banner from "@/components/ui/Banner";
 import {
   borderRadius,
   colors,
@@ -11,8 +16,8 @@ import {
   spacing,
   typography,
 } from "@/constants/theme";
-import AppHeader from "@/components/ui/AppHeader";
-import Banner from "@/components/ui/Banner";
+
+//? Services
 import {
   deleteTrip,
   getTripById,
@@ -20,9 +25,11 @@ import {
   updateTrip,
 } from "@/services/trips";
 import { useAuth } from "@/contexts/AuthContext";
+import { socket } from "@/services/socket";
+
+//? Types
 import type { TripResponse } from "@/types/trip";
 import type { VehicleResponse } from "@/types/vehicles";
-import { socket } from "@/services/socket";
 
 export default function DetailsScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();

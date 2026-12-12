@@ -1,5 +1,7 @@
-//? Banner — inline message for an action's result (red for errors, green for success)
+//? Expo
 import Feather from "@expo/vector-icons/Feather";
+
+//? Components & Styles
 import {
   StyleSheet,
   Text,
@@ -30,7 +32,11 @@ const TONES = {
   },
 } as const;
 
-export default function Banner({ message, tone = "error", style }: BannerProps) {
+export default function Banner({
+  message,
+  tone = "error",
+  style,
+}: BannerProps) {
   const palette = TONES[tone];
   return (
     <View
