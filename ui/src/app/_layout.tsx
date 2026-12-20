@@ -26,7 +26,10 @@ function AuthGate({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (!isAuthReady) return;
     const inAuth = segments[0] === "auth";
-    const inProtected = segments[0] === "(tabs)" || segments[0] === "trip";
+    const inProtected =
+      segments[0] === "(tabs)" ||
+      segments[0] === "trip" ||
+      segments[0] === "profile-edit";
 
     if (!user && inProtected) {
       router.replace("/auth");

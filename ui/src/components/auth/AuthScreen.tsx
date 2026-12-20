@@ -59,7 +59,11 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
   const router = useRouter();
 
   const handleUsernameChange = (text: string) => {
-    const sanitized = text.replace(/[^a-zA-Z]/g, "");
+    //? Letters + single spaces (collapse doubles); final trim happens on submit
+    const sanitized = text
+      .replace(/[^a-zA-Z ]/g, "")
+      .replace(/\s+/g, " ")
+      .replace(/^ /, "");
     setUsername(sanitized);
   };
 
@@ -175,10 +179,11 @@ export default function AuthScreen({ initialMode }: AuthScreenProps) {
                   </View>
                   <TextInput
                     style={styles.input}
-                    placeholder="Enter username"
+                    placeholder="e.g. Tony Stark"
                     placeholderTextColor={colors.neutral.placeholder}
                     autoCapitalize="none"
                     autoCorrect={false}
+                    spellCheck={false}
                     value={username}
                     onChangeText={handleUsernameChange}
                   />

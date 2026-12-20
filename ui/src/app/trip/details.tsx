@@ -25,6 +25,7 @@ import {
   updateTrip,
 } from "@/services/trips";
 import { useAuth } from "@/contexts/AuthContext";
+import { leaveTrip } from "@/services/vehicles";
 import { socket } from "@/services/socket";
 
 //? Types
@@ -36,7 +37,9 @@ export default function DetailsScreen() {
   const [trip, setTrip] = useState<TripResponse | null>(null);
   const [vehicles, setVehicles] = useState<VehicleResponse[]>([]);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyAction, setBusyAction] = useState<"start" | "delete" | null>(null);
+  const [busyAction, setBusyAction] = useState<
+    "start" | "complete" | "leave" | "delete" | null
+  >(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const { user } = useAuth();
@@ -44,6 +47,12 @@ export default function DetailsScreen() {
 
   const isCreator =
     trip != null && user != null && trip.createdBy === user.userId;
+
+  //? Any driver in the convoy may report arrival
+  const isMember =
+    trip != null &&
+    user != null &&
+    vehicles.some((vehicle) => vehicle.driverId === user.userId);
 
   const handleStartTrip = async () => {
     if (!tripId) return;
@@ -53,6 +62,41 @@ export default function DetailsScreen() {
       const updated = await updateTrip(tripId, { status: "active" });
       setTrip(updated);
       setNotice("Trip started");
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Something went wrong",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleLeaveTrip = async () => {
+    if (!tripId || !user) return;
+    const myVehicle = vehicles.find((v) => v.driverId === user.userId);
+    if (!myVehicle) return;
+    setActionError(null);
+    setBusyAction("leave");
+    try {
+      await leaveTrip(tripId, myVehicle.vehicleId);
+      router.replace("/trips");
+    } catch (error) {
+      setActionError(
+        error instanceof Error ? error.message : "Something went wrong",
+      );
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleCompleteTrip = async () => {
+    if (!tripId) return;
+    setActionError(null);
+    setBusyAction("complete");
+    try {
+      const updated = await updateTrip(tripId, { status: "completed" });
+      setTrip(updated);
+      setNotice("Trip completed");
     } catch (error) {
       setActionError(
         error instanceof Error ? error.message : "Something went wrong",
@@ -185,7 +229,7 @@ export default function DetailsScreen() {
           <Feather name="chevron-right" size={14} color={colors.tertiary} />
         </Pressable>
 
-        {isCreator && trip?.status !== "active" && (
+        {isCreator && trip?.status === "planned" && (
           <View style={styles.actionsColumn}>
             <Pressable
               style={styles.startButton}
@@ -204,6 +248,38 @@ export default function DetailsScreen() {
             >
               <Feather name="trash-2" size={16} color={colors.secondary} />
               <Text style={styles.deleteButtonText}>Delete Trip</Text>
+            </Pressable>
+            {actionError && <Banner message={actionError} />}
+          </View>
+        )}
+
+        {isMember && trip?.status === "active" && (
+          <View style={styles.actionsColumn}>
+            <Pressable
+              style={styles.completeButton}
+              onPress={handleCompleteTrip}
+              disabled={busyAction !== null}
+            >
+              <Feather name="flag" size={16} color={colors.neutral.white} />
+              <Text style={styles.completeButtonText}>
+                {busyAction === "complete" ? "Completing…" : "Complete Trip"}
+              </Text>
+            </Pressable>
+            {actionError && <Banner message={actionError} />}
+          </View>
+        )}
+
+        {isMember && !isCreator && trip?.status !== "active" && (
+          <View style={styles.actionsColumn}>
+            <Pressable
+              style={styles.leaveButton}
+              onPress={handleLeaveTrip}
+              disabled={busyAction !== null}
+            >
+              <Feather name="log-out" size={16} color={colors.secondary} />
+              <Text style={styles.leaveButtonText}>
+                {busyAction === "leave" ? "Leaving…" : "Leave Trip"}
+              </Text>
             </Pressable>
             {actionError && <Banner message={actionError} />}
           </View>
@@ -375,6 +451,36 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
   },
   deleteButtonText: {
+    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.medium,
+    color: colors.secondary,
+  },
+  completeButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    backgroundColor: colors.tertiary,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.md,
+  },
+  completeButtonText: {
+    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.neutral.white,
+  },
+  leaveButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: spacing.xs,
+    borderWidth: 1,
+    borderColor: colors.secondaryLight,
+    backgroundColor: colors.neutral.card,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm,
+  },
+  leaveButtonText: {
     fontSize: typography.size.sm,
     fontFamily: typography.fontFamily.medium,
     color: colors.secondary,

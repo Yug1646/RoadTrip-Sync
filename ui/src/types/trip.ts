@@ -20,6 +20,8 @@ export type Trip = {
   startLocation: string;
   endLocation: string;
   status: TripStatus;
+  createdBy?: number;
+  hostName?: string;
   dateLabel: string;
   footerText: string;
   footerAction: string;
@@ -36,6 +38,7 @@ export type TripResponse = {
   endLocation: string;
   createdBy: number;
   status: TripStatus;
+  hostName?: string;
 };
 
 export type CreateTripPayload = {

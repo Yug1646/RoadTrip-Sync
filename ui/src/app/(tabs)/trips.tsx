@@ -11,7 +11,7 @@ import {
 } from "react-native";
 
 //? Expo
-import { useRouter, useFocusEffect } from "expo-router";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 
 //? Components & Styles
@@ -42,6 +42,7 @@ const CHIPS: { key: Filter; label: string }[] = [
 
 export default function TripsScreen() {
   const router = useRouter();
+  const { status } = useLocalSearchParams<{ status?: string }>();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
   const [trips, setTrips] = useState<Trip[]>([]);
@@ -68,7 +69,15 @@ export default function TripsScreen() {
   useFocusEffect(
     useCallback(() => {
       loadTrips();
-    }, [loadTrips]),
+      //? Profile's "Planned Trips" row opens this tab pre-filtered
+      if (
+        status === "planned" ||
+        status === "active" ||
+        status === "completed"
+      ) {
+        setFilter(status);
+      }
+    }, [loadTrips, status]),
   );
 
   const countFor = (status: TripStatus) =>

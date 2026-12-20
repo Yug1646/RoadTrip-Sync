@@ -20,7 +20,7 @@ const AVATAR_COLORS = [colors.primary, colors.secondary, colors.tertiary];
 
 const STATUS_BADGE: Record<
   TripStatus,
-  { bg: string; text: string; label: string }
+  { bg: string; text: string; label: string; border?: string }
 > = {
   active: {
     bg: colors.secondaryLight,
@@ -31,6 +31,7 @@ const STATUS_BADGE: Record<
     bg: colors.neutral.card,
     text: colors.neutral.body,
     label: "PLANNED",
+    border: colors.neutral.border,
   },
   completed: {
     bg: colors.tertiaryLight,
@@ -51,11 +52,23 @@ export default function TripCard({ trip, onPress }: TripCardProps) {
     <Pressable style={styles.card} onPress={onPress}>
       <View>
         <View style={styles.topRow}>
-          <View style={[styles.badge, { backgroundColor: badge.bg }]}>
+          <View
+            style={[
+              styles.badge,
+              { backgroundColor: badge.bg },
+              badge.border && {
+                borderWidth: 1,
+                borderColor: badge.border,
+              },
+            ]}
+          >
             {trip.status === "active" && (
               <View
                 style={[styles.badgeDot, { backgroundColor: badge.text }]}
               />
+            )}
+            {trip.status === "planned" && (
+              <Feather name="clock" size={12} color={badge.text} />
             )}
             {trip.status === "completed" && (
               <Feather name="check-circle" size={12} color={badge.text} />
@@ -94,6 +107,12 @@ export default function TripCard({ trip, onPress }: TripCardProps) {
                 {trip.startLocation} → {trip.endLocation}
               </Text>
             </View>
+            {trip.hostName && (
+              <View style={styles.routeRow}>
+                <Feather name="user" size={12} color={colors.tertiary} />
+                <Text style={styles.hostText}>Host: {trip.hostName}</Text>
+              </View>
+            )}
           </View>
           {trip.milesLeft != null && (
             <View style={styles.milesBox}>
@@ -225,6 +244,11 @@ const styles = StyleSheet.create({
   routeText: {
     fontSize: typography.size.sm,
     color: colors.neutral.body,
+  },
+  hostText: {
+    fontSize: typography.size.xs,
+    fontFamily: typography.fontFamily.medium,
+    color: colors.tertiary,
   },
   milesBox: {
     backgroundColor: colors.tertiaryLight,

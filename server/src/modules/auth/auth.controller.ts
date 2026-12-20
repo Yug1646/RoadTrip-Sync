@@ -6,8 +6,9 @@ import { signToken } from "../../utils/jwt.js";
 //? Register new user
 export const registerUser = async (req: Request, res: Response) => {
   const data = registerSchema.parse(req.body);
-  const result = await createUser(data.username, data.email, data.password);
-  res.status(201).json(result);
+  const user = await createUser(data.username, data.email, data.password);
+  const token = signToken(user.userId);
+  res.status(201).json({ token, user });
 };
 
 //? Login user

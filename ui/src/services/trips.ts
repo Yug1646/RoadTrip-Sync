@@ -19,6 +19,8 @@ function toTrip(response: TripResponse): Trip {
     startLocation: response.startLocation,
     endLocation: response.endLocation,
     status: response.status,
+    createdBy: response.createdBy,
+    hostName: response.hostName,
     dateLabel: "",
     footerText: "",
     footerAction: "",

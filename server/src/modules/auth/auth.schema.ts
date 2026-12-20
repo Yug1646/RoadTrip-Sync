@@ -4,9 +4,17 @@ export const registerSchema = z.object({
   email: z.email().transform((v) => v.toLowerCase()),
   username: z
     .string()
-    .min(3)
-    .max(50)
-    .regex(/^[a-zA-Z]+$/, "Username can only contain letters"),
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(
+      z
+        .string()
+        .min(3)
+        .max(50)
+        .regex(
+          /^[A-Za-z]+( [A-Za-z]+)*$/,
+          "Username can only contain letters and single spaces",
+        ),
+    ),
   password: z.string().min(8),
 });
 

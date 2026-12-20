@@ -1,6 +1,14 @@
 //? React & React Native
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useCallback, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
 //? Expo
 import { useFocusEffect, useRouter } from "expo-router";
@@ -23,38 +31,30 @@ import { useAuth } from "@/contexts/AuthContext";
 //? Types
 import type { Trip } from "@/types/trip";
 
-const PREFERENCES = [
-  {
-    id: "my-trips",
-    icon: "map" as const,
-    title: "My Trips",
-    subtitle: "View past and upcoming trips",
-    trailing: "2 active",
-  },
-  {
-    id: "privacy",
-    icon: "shield" as const,
-    title: "Location & Privacy",
-    subtitle: "Who can see your live location",
-    trailing: "High Precision",
-  },
-  {
-    id: "travel-mode",
-    icon: "navigation" as const,
-    title: "Default Travel Mode",
-    subtitle: "Applied when you join a convoy",
-    trailing: "Car",
-  },
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ];
+
 export default function ProfileScreen() {
-  const [activeTrips, setActiveTrips] = useState<Trip[]>([]);
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [copied, setCopied] = useState(false);
   const { user, signOut } = useAuth();
   const router = useRouter();
 
   const loadProfile = useCallback(async () => {
     try {
-      const data = await getMyTrips();
-      setActiveTrips(data.filter((trip) => trip.status === "active"));
+      setTrips(await getMyTrips());
     } catch (error) {
       console.log(
         "TRIPS FAILED:",
@@ -69,18 +69,45 @@ export default function ProfileScreen() {
     }, [loadProfile]),
   );
 
-  const activeVehicles = activeTrips.length;
+  const plannedCount = trips.filter((trip) => trip.status === "planned").length;
+  const completedCount = trips.filter(
+    (trip) => trip.status === "completed",
+  ).length;
+  const hostedCount = user
+    ? trips.filter((trip) => trip.createdBy === user.userId).length
+    : 0;
 
-  const stats = [
-    { value: "12", label: "Convoy Days" },
-    { value: "3,480", label: "Miles Synced" },
-    { value: String(activeVehicles), label: "Active Vehicles" },
-  ];
+  const joinedSince = user?.createdAt
+    ? `${MONTHS[new Date(user.createdAt).getMonth()]} ${new Date(
+        user.createdAt,
+      ).getFullYear()}`
+    : "—";
 
   const handleLogout = () => {
     disconnectSocket();
     signOut();
     router.replace("/");
+  };
+
+  const handleInvite = async () => {
+    const link = "https://roadtripsync.app";
+    if (Platform.OS === "web") {
+      try {
+        await navigator.clipboard.writeText(link);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1500);
+      } catch {
+        console.log("COPY FAILED: clipboard unavailable");
+      }
+      return;
+    }
+    try {
+      await Share.share({
+        message: `Plan your next convoy with RoadTrip Sync! ${link}`,
+      });
+    } catch (error) {
+      console.log("SHARE FAILED:", error);
+    }
   };
 
   return (
@@ -96,9 +123,12 @@ export default function ProfileScreen() {
               {user ? user.username.charAt(0) : "?"}
             </Text>
           </View>
-          <View style={styles.editBadge}>
+          <Pressable
+            style={styles.editBadge}
+            onPress={() => router.push("/profile-edit")}
+          >
             <Feather name="edit-2" size={12} color={colors.neutral.white} />
-          </View>
+          </Pressable>
         </View>
         <Text style={globalStyles.h2}>
           {user ? user.username : "Loading profile…"}
@@ -106,53 +136,67 @@ export default function ProfileScreen() {
         <Text style={globalStyles.body}>
           {user ? user.email : "Ready for your next trip"}
         </Text>
-        <View style={styles.modePill}>
-          <Feather name="navigation" size={12} color={colors.secondary} />
-          <Text style={styles.modePillText}>Preferred Mode: Car</Text>
-        </View>
       </View>
 
-      <View style={styles.telemetryCard}>
-        <View style={styles.cardHeader}>
-          <Text style={globalStyles.h3}>Sync Telemetry</Text>
-          <View style={styles.recordPill}>
-            <Text style={styles.recordPillText}>All-time record</Text>
-          </View>
-        </View>
+      <View style={styles.statsCard}>
+        <Text style={[globalStyles.h3, styles.statsTitle]}>Trip Stats</Text>
         <View style={styles.statsRow}>
-          {stats.map((stat) => (
-            <View key={stat.label} style={styles.stat}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
+          <View style={styles.statTile}>
+            <Text style={styles.statValue}>{joinedSince}</Text>
+            <Text style={styles.statLabel}>Joined</Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statValue}>{hostedCount}</Text>
+            <Text style={styles.statLabel}>Trips Hosted</Text>
+          </View>
+          <View style={styles.statTile}>
+            <Text style={styles.statValue}>{completedCount}</Text>
+            <Text style={styles.statLabel}>Trips Completed</Text>
+          </View>
         </View>
       </View>
 
       <View style={styles.prefsCard}>
-        <Text style={[globalStyles.h3, styles.prefsTitle]}>
-          Convoy Preferences
-        </Text>
-        {PREFERENCES.map((pref) => (
-          <Pressable key={pref.id} style={styles.prefRow}>
-            <View style={styles.prefIconTile}>
-              <Feather name={pref.icon} size={16} color={colors.tertiary} />
-            </View>
-            <View style={styles.prefText}>
-              <Text style={styles.prefTitle}>{pref.title}</Text>
-              <Text style={styles.prefSubtitle}>{pref.subtitle}</Text>
-            </View>
-            <View style={styles.prefTrailing}>
-              <Text style={styles.prefTrailingText}>{pref.trailing}</Text>
-              <Feather
-                name="chevron-right"
-                size={14}
-                color={colors.neutral.placeholder}
-              />
-            </View>
-          </Pressable>
-        ))}
+        <Pressable
+          style={styles.prefRow}
+          onPress={() => router.push("/trips?status=planned")}
+        >
+          <View style={styles.prefIconTile}>
+            <Feather name="clock" size={16} color={colors.tertiary} />
+          </View>
+          <View style={styles.prefText}>
+            <Text style={styles.prefTitle}>Planned Trips</Text>
+            <Text style={styles.prefSubtitle}>Trips waiting to start</Text>
+          </View>
+          <View style={styles.prefTrailing}>
+            <Text style={styles.prefTrailingText}>{plannedCount}</Text>
+            <Feather
+              name="chevron-right"
+              size={14}
+              color={colors.neutral.placeholder}
+            />
+          </View>
+        </Pressable>
       </View>
+
+      <Pressable style={styles.prefsCard} onPress={handleInvite}>
+        <View style={styles.prefRow}>
+          <View style={styles.prefIconTile}>
+            <Feather name="share-2" size={16} color={colors.tertiary} />
+          </View>
+          <View style={styles.prefText}>
+            <Text style={styles.prefTitle}>Invite Friends</Text>
+            <Text style={styles.prefSubtitle}>
+              {copied ? "Link copied!" : "Grow the convoy"}
+            </Text>
+          </View>
+          <Feather
+            name="chevron-right"
+            size={14}
+            color={colors.neutral.placeholder}
+          />
+        </View>
+      </Pressable>
 
       <Pressable style={styles.logoutButton} onPress={handleLogout}>
         <Feather name="log-out" size={16} color={colors.secondary} />
@@ -208,55 +252,35 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: colors.neutral.background,
   },
-  modePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.secondaryLight,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 4,
-    marginTop: spacing.xs,
-  },
-  modePillText: {
-    fontSize: typography.size.xs,
-    fontFamily: typography.fontFamily.medium,
-    color: colors.secondary,
-  },
-  telemetryCard: {
+  statsCard: {
     backgroundColor: colors.neutral.card,
     borderWidth: 1,
     borderColor: colors.neutral.border,
     borderRadius: borderRadius.lg,
     padding: spacing.md,
-    gap: spacing.md,
+    gap: spacing.sm,
   },
-  cardHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  recordPill: {
-    backgroundColor: colors.tertiaryLight,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  recordPillText: {
-    fontSize: typography.size.xs,
-    color: colors.tertiary,
-    fontFamily: typography.fontFamily.medium,
+  statsTitle: {
+    marginBottom: spacing.xs,
   },
   statsRow: {
     flexDirection: "row",
+    gap: spacing.xs,
   },
-  stat: {
+  statTile: {
     flex: 1,
     alignItems: "center",
+    justifyContent: "center",
     gap: 2,
+    backgroundColor: colors.neutral.card,
+    borderWidth: 1,
+    borderColor: colors.neutral.border,
+    borderRadius: borderRadius.md,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.xs,
   },
   statValue: {
-    fontSize: typography.size.xl,
+    fontSize: typography.size.sm,
     fontFamily: typography.fontFamily.bold,
     color: colors.primary,
   },
@@ -272,9 +296,6 @@ const styles = StyleSheet.create({
     borderRadius: borderRadius.lg,
     padding: spacing.md,
     gap: spacing.sm,
-  },
-  prefsTitle: {
-    marginBottom: spacing.xs,
   },
   prefRow: {
     flexDirection: "row",

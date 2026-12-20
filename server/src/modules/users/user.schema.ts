@@ -2,7 +2,20 @@ import { z } from "zod";
 
 export const updateProfileSchema = z
   .object({
-    username: z.string().min(3).max(50).optional(),
+    username: z
+      .string()
+      .transform((v) => v.trim().replace(/\s+/g, " "))
+      .pipe(
+        z
+          .string()
+          .min(3)
+          .max(50)
+          .regex(
+            /^[A-Za-z]+( [A-Za-z]+)*$/,
+            "Username can only contain letters and single spaces",
+          ),
+      )
+      .optional(),
     email: z.email().optional(),
   })
   .refine((data) => Object.keys(data).length > 0, {
