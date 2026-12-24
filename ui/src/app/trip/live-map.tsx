@@ -4,6 +4,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 //? Expo
 import Feather from "@expo/vector-icons/Feather";
+import WebView from "react-native-webview";
 
 //? Components & Styles
 import {
@@ -18,6 +19,39 @@ import AppHeader from "@/components/ui/AppHeader";
 //? Services
 
 //? Types
+
+//? Static Ola Maps map — the Web SDK in one HTML page, hosted in a WebView.
+//? Sockets + GPS markers arrive in Phase 6; center is hardcoded until then.
+//? NOTE: Ola follows MapLibre's [longitude, latitude] center order!
+const MAP_HTML = `
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <style>
+      html, body, #map { height: 100%; margin: 0; }
+    </style>
+    <script src="https://www.unpkg.com/olamaps-web-sdk@latest/dist/olamaps-web-sdk.umd.js"></script>
+  </head>
+  <body>
+    <div id="map"></div>
+    <script>
+      (async () => {
+        const olaMaps = new OlaMaps({
+          apiKey: "${process.env.EXPO_PUBLIC_OLA_MAPS_KEY}",
+        });
+        await olaMaps.init({
+          style:
+            "https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json",
+          container: "map",
+          center: [77.23, 28.61],
+          zoom: 12,
+        });
+      })();
+    </script>
+  </body>
+</html>
+`;
 
 //? Static roster — design phase. Real positions arrive with sockets + GPS
 const ROSTER = [
@@ -34,15 +68,12 @@ export default function LiveMapScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.mapPlaceholder}>
-          <View style={styles.mapPinTile}>
-            <Feather name="map-pin" size={22} color={colors.secondary} />
-          </View>
-          <Text style={styles.mapPlaceholderTitle}>Convoy Map</Text>
-          <Text style={styles.mapPlaceholderBody}>
-            Mappls map with live convoy markers loads here — development build
-            required.
-          </Text>
+        <View style={styles.mapCard}>
+          <WebView
+            source={{ html: MAP_HTML }}
+            style={styles.mapWeb}
+            startInLoadingState
+          />
         </View>
 
         <View style={[globalStyles.card, styles.rosterCard]}>
@@ -95,38 +126,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     paddingTop: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xl,
   },
-  mapPlaceholder: {
-    backgroundColor: colors.tertiaryLight,
+  mapCard: {
+    height: 320,
     borderRadius: borderRadius.lg,
-    alignItems: "center",
-    justifyContent: "center",
-    padding: spacing.xl,
-    gap: spacing.xs,
-    minHeight: 220,
+    overflow: "hidden",
+    backgroundColor: colors.tertiaryLight,
   },
-  mapPinTile: {
-    width: 48,
-    height: 48,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.neutral.card,
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: spacing.xs,
-  },
-  mapPlaceholderTitle: {
-    fontSize: typography.size.md,
-    fontFamily: typography.fontFamily.bold,
-    color: colors.primary,
-  },
-  mapPlaceholderBody: {
-    fontSize: typography.size.xs,
-    color: colors.neutral.body,
-    textAlign: "center",
-    maxWidth: 240,
+  mapWeb: {
+    flex: 1,
   },
   rosterCard: {
     gap: spacing.sm,

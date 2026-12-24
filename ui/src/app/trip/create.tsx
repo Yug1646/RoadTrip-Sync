@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import * as Clipboard from "expo-clipboard";
 
 //? Components & Styles
 import AppHeader from "@/components/ui/AppHeader";
@@ -42,6 +43,14 @@ export default function CreateScreen() {
   const [transitName, setTransitName] = useState("");
   const [created, setCreated] = useState(false);
   const [joinCode, setJoinCode] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const handleCopyCode = async () => {
+    if (!joinCode) return;
+    await Clipboard.setStringAsync(joinCode);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
   const [createdTripId, setCreatedTripId] = useState<string | null>(null);
   const router = useRouter();
 
@@ -318,9 +327,11 @@ export default function CreateScreen() {
                 </View>
 
                 <View style={styles.actionRow}>
-                  <Pressable style={styles.actionButton}>
+                  <Pressable style={styles.actionButton} onPress={handleCopyCode}>
                     <Feather name="copy" size={16} color={colors.primary} />
-                    <Text style={styles.actionButtonText}>Copy Code</Text>
+                    <Text style={styles.actionButtonText}>
+                      {copied ? "Copied!" : "Copy Code"}
+                    </Text>
                   </Pressable>
                   <Pressable style={styles.actionButton}>
                     <Feather name="share" size={16} color={colors.primary} />
@@ -379,6 +390,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,

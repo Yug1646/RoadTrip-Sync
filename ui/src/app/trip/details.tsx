@@ -1,11 +1,21 @@
 //? React & React Native
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 //? Expo
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
+import * as Clipboard from "expo-clipboard";
+
 //? Components & Styles
 import AppHeader from "@/components/ui/AppHeader";
 import Banner from "@/components/ui/Banner";
@@ -42,8 +52,16 @@ export default function DetailsScreen() {
   >(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [codeCopied, setCodeCopied] = useState(false);
   const { user } = useAuth();
   const router = useRouter();
+
+  const handleCopyCode = async () => {
+    if (!trip?.joinCode) return;
+    await Clipboard.setStringAsync(trip.joinCode);
+    setCodeCopied(true);
+    setTimeout(() => setCodeCopied(false), 1500);
+  };
 
   const isCreator =
     trip != null && user != null && trip.createdBy === user.userId;
@@ -89,7 +107,7 @@ export default function DetailsScreen() {
     }
   };
 
-  const handleCompleteTrip = async () => {
+  const performCompleteTrip = async () => {
     if (!tripId) return;
     setActionError(null);
     setBusyAction("complete");
@@ -106,7 +124,23 @@ export default function DetailsScreen() {
     }
   };
 
-  const handleDeleteTrip = async () => {
+  //? Completion is irreversible — confirm on every platform
+  const handleCompleteTrip = () => {
+    const message =
+      "Mark this trip as completed for all members? This cannot be undone.";
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) {
+        performCompleteTrip();
+      }
+      return;
+    }
+    Alert.alert("Complete Trip", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Complete", style: "destructive", onPress: performCompleteTrip },
+    ]);
+  };
+
+  const performDeleteTrip = async () => {
     if (!tripId) return;
     setActionError(null);
     setBusyAction("delete");
@@ -120,6 +154,22 @@ export default function DetailsScreen() {
     } finally {
       setBusyAction(null);
     }
+  };
+
+  //? Deletion removes the trip for every member — confirm on every platform
+  const handleDeleteTrip = () => {
+    const message =
+      "Delete this trip permanently? All members will lose access to it.";
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) {
+        performDeleteTrip();
+      }
+      return;
+    }
+    Alert.alert("Delete Trip", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: performDeleteTrip },
+    ]);
   };
 
   useEffect(() => {
@@ -181,9 +231,11 @@ export default function DetailsScreen() {
             <View style={styles.joinCodeRow}>
               <Text style={styles.joinCodeLabel}>JOIN CODE</Text>
               <Text style={styles.joinCode}>{trip.joinCode}</Text>
-              <Pressable style={styles.copyButton}>
+              <Pressable style={styles.copyButton} onPress={handleCopyCode}>
                 <Feather name="copy" size={14} color={colors.primary} />
-                <Text style={styles.copyText}>Copy</Text>
+                <Text style={styles.copyText}>
+                  {codeCopied ? "Copied!" : "Copy"}
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -220,14 +272,16 @@ export default function DetailsScreen() {
           ))}
         </View>
 
-        <Pressable
-          style={styles.mapLink}
-          onPress={() => router.push("/trip/live-map")}
-        >
-          <Feather name="map" size={16} color={colors.tertiary} />
-          <Text style={styles.mapLinkText}>Open Live Map</Text>
-          <Feather name="chevron-right" size={14} color={colors.tertiary} />
-        </Pressable>
+        {trip?.status === "active" && (
+          <Pressable
+            style={styles.mapLink}
+            onPress={() => router.push("/trip/live-map")}
+          >
+            <Feather name="map" size={16} color={colors.tertiary} />
+            <Text style={styles.mapLinkText}>Open Live Map</Text>
+            <Feather name="chevron-right" size={14} color={colors.tertiary} />
+          </Pressable>
+        )}
 
         {isCreator && trip?.status === "planned" && (
           <View style={styles.actionsColumn}>
@@ -269,7 +323,7 @@ export default function DetailsScreen() {
           </View>
         )}
 
-        {isMember && !isCreator && trip?.status !== "active" && (
+        {isMember && !isCreator && trip?.status === "planned" && (
           <View style={styles.actionsColumn}>
             <Pressable
               style={styles.leaveButton}
@@ -306,6 +360,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     paddingTop: spacing.md,
     gap: spacing.md,
     paddingBottom: spacing.xl,

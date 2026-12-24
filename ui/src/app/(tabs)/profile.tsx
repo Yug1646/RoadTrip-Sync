@@ -1,5 +1,6 @@
 //? React & React Native
 import {
+  Alert,
   Platform,
   Pressable,
   ScrollView,
@@ -83,7 +84,22 @@ export default function ProfileScreen() {
       ).getFullYear()}`
     : "—";
 
+  //? Logging out ends the session — confirm on every platform
   const handleLogout = () => {
+    const message = "Log out of RoadTrip Sync?";
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) {
+        performLogout();
+      }
+      return;
+    }
+    Alert.alert("Log Out", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Log Out", style: "destructive", onPress: performLogout },
+    ]);
+  };
+
+  const performLogout = () => {
     disconnectSocket();
     signOut();
     router.replace("/");
@@ -214,6 +230,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.neutral.background,
   },
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,

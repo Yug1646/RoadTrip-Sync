@@ -174,6 +174,9 @@ const styles = StyleSheet.create({
     backgroundColor: colors.neutral.background,
   },
   content: {
+    width: "100%",
+    maxWidth: 560,
+    alignSelf: "center",
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,
