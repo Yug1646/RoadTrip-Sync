@@ -1,5 +1,5 @@
 //? React & React Native
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -17,6 +17,7 @@ import { useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Clipboard from "expo-clipboard";
+import * as Location from "expo-location";
 
 //? Components & Styles
 import AppHeader from "@/components/ui/AppHeader";
@@ -31,6 +32,11 @@ import {
 //? Services
 import { MODE_OPTIONS } from "@/constants/modes";
 import { createTrip } from "@/services/trips";
+import {
+  autocompletePlaces,
+  reverseGeocode,
+  type PlaceSuggestion,
+} from "@/services/ola";
 
 //? Types
 import type { TravelMode } from "@/types/trip";
@@ -44,6 +50,73 @@ export default function CreateScreen() {
   const [created, setCreated] = useState(false);
   const [joinCode, setJoinCode] = useState("");
   const [copied, setCopied] = useState(false);
+  const [suggestions, setSuggestions] = useState<PlaceSuggestion[]>([]);
+  const [activeField, setActiveField] = useState<
+    "start" | "destination" | null
+  >(null);
+  const [locating, setLocating] = useState(false);
+  const [createdTripId, setCreatedTripId] = useState<string | null>(null);
+  const router = useRouter();
+
+  //? Debounced place suggestions for whichever location field is active
+  useEffect(() => {
+    const query =
+      activeField === "start"
+        ? startLocation
+        : activeField === "destination"
+          ? destination
+          : "";
+    const trimmed = query.trim();
+    if (!activeField || trimmed.length < 3) {
+      setSuggestions([]);
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        setSuggestions(await autocompletePlaces(trimmed));
+      } catch {
+        setSuggestions([]);
+      }
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [startLocation, destination, activeField]);
+
+  const pickSuggestion = (suggestion: PlaceSuggestion) => {
+    const shortName = suggestion.mainText || suggestion.description;
+    if (activeField === "start") {
+      setStartLocation(shortName);
+    } else {
+      setDestination(shortName);
+    }
+    setSuggestions([]);
+    setActiveField(null);
+  };
+
+  //? GPS -> reverse geocode -> a real address in the start field
+  const handleUseCurrentLocation = async () => {
+    setLocating(true);
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== "granted") {
+        setStartLocation("");
+        setLocating(false);
+        return;
+      }
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+      const address = await reverseGeocode(coords.latitude, coords.longitude);
+      setStartLocation(
+        address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`,
+      );
+      setActiveField(null);
+      setSuggestions([]);
+    } catch {
+      console.log("CURRENT LOCATION FAILED");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const handleCopyCode = async () => {
     if (!joinCode) return;
@@ -51,8 +124,6 @@ export default function CreateScreen() {
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
   };
-  const [createdTripId, setCreatedTripId] = useState<string | null>(null);
-  const router = useRouter();
 
   const selectedMode =
     MODE_OPTIONS.find((option) => option.value === mode) ?? MODE_OPTIONS[0];
@@ -159,9 +230,47 @@ export default function CreateScreen() {
                   placeholder="Search starting point"
                   placeholderTextColor={colors.neutral.placeholder}
                   value={startLocation}
-                  onChangeText={setStartLocation}
+                  onChangeText={(text) => {
+                    setActiveField("start");
+                    setStartLocation(text);
+                  }}
+                  onFocus={() => setActiveField("start")}
                 />
               </View>
+              <Pressable
+                style={styles.currentLocationButton}
+                onPress={handleUseCurrentLocation}
+                disabled={locating}
+              >
+                <Feather
+                  name={locating ? "loader" : "navigation"}
+                  size={14}
+                  color={colors.tertiary}
+                />
+                <Text style={styles.currentLocationText}>
+                  {locating ? "Locating…" : "Use my current location"}
+                </Text>
+              </Pressable>
+              {activeField === "start" && suggestions.length > 0 && (
+                <View style={styles.suggestionsCard}>
+                  {suggestions.map((suggestion) => (
+                    <Pressable
+                      key={suggestion.placeId || suggestion.description}
+                      style={styles.suggestionRow}
+                      onPress={() => pickSuggestion(suggestion)}
+                    >
+                      <Feather
+                        name="map-pin"
+                        size={14}
+                        color={colors.tertiary}
+                      />
+                      <Text style={styles.suggestionText} numberOfLines={2}>
+                        {suggestion.description}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
 
             <View style={styles.field}>
@@ -184,9 +293,33 @@ export default function CreateScreen() {
                   placeholder="Search destination"
                   placeholderTextColor={colors.neutral.placeholder}
                   value={destination}
-                  onChangeText={setDestination}
+                  onChangeText={(text) => {
+                    setActiveField("destination");
+                    setDestination(text);
+                  }}
+                  onFocus={() => setActiveField("destination")}
                 />
               </View>
+              {activeField === "destination" && suggestions.length > 0 && (
+                <View style={styles.suggestionsCard}>
+                  {suggestions.map((suggestion) => (
+                    <Pressable
+                      key={suggestion.placeId || suggestion.description}
+                      style={styles.suggestionRow}
+                      onPress={() => pickSuggestion(suggestion)}
+                    >
+                      <Feather
+                        name="map-pin"
+                        size={14}
+                        color={colors.tertiary}
+                      />
+                      <Text style={styles.suggestionText} numberOfLines={2}>
+                        {suggestion.description}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
             </View>
 
             <View style={styles.field}>
@@ -396,6 +529,39 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.md,
     paddingBottom: spacing.xl,
+  },
+  currentLocationButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    alignSelf: "flex-start",
+    paddingVertical: spacing.xs,
+  },
+  currentLocationText: {
+    fontSize: typography.size.xs,
+    fontFamily: typography.fontFamily.semibold,
+    color: colors.tertiary,
+  },
+  suggestionsCard: {
+    backgroundColor: colors.neutral.card,
+    borderWidth: 1,
+    borderColor: colors.neutral.border,
+    borderRadius: borderRadius.md,
+    marginTop: spacing.xs,
+  },
+  suggestionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.neutral.border,
+  },
+  suggestionText: {
+    flex: 1,
+    fontSize: typography.size.xs,
+    color: colors.primary,
   },
   pillRow: {
     flexDirection: "row",
