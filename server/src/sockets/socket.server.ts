@@ -65,7 +65,12 @@ export function initSocketServer(httpServer: HttpServer) {
       } catch {
         return;
       }
-      socket.to(tripRoom(numericTripId)).emit("location:update", {
+      console.log(
+        `[socket] location:update user=${socket.data.userId} trip=${numericTripId} ${lat},${lng}`,
+      );
+      //? io.to (not socket.to) — the sender's own map needs its dot too
+      io.to(tripRoom(numericTripId)).emit("location:update", {
+        tripId: numericTripId,
         userId: socket.data.userId,
         lat,
         lng,

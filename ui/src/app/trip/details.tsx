@@ -15,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import * as Clipboard from "expo-clipboard";
+import * as Location from "expo-location";
 
 //? Components & Styles
 import AppHeader from "@/components/ui/AppHeader";
@@ -53,6 +54,9 @@ export default function DetailsScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
+  const [gpsState, setGpsState] = useState<"idle" | "sharing" | "denied">(
+    "idle",
+  );
   const { user } = useAuth();
   const router = useRouter();
 
@@ -139,6 +143,49 @@ export default function DetailsScreen() {
       { text: "Complete", style: "destructive", onPress: performCompleteTrip },
     ]);
   };
+
+  //? GPS — share position with the convoy while the trip is active
+  useEffect(() => {
+    if (trip?.status !== "active" || !isMember || !tripId) {
+      setGpsState("idle");
+      return;
+    }
+    let watcher: Location.LocationSubscription | null = null;
+    let cancelled = false;
+
+    (async () => {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (cancelled) return;
+      if (status !== "granted") {
+        setGpsState("denied");
+        return;
+      }
+      watcher = await Location.watchPositionAsync(
+        {
+          accuracy: Location.Accuracy.High,
+          timeInterval: 4000,
+          distanceInterval: 10,
+        },
+        (position) => {
+          socket.emit("location:update", {
+            tripId,
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          });
+        },
+      );
+      if (cancelled) {
+        watcher.remove();
+        return;
+      }
+      setGpsState("sharing");
+    })();
+
+    return () => {
+      cancelled = true;
+      watcher?.remove();
+    };
+  }, [trip?.status, isMember, tripId]);
 
   const performDeleteTrip = async () => {
     if (!tripId) return;
@@ -275,7 +322,7 @@ export default function DetailsScreen() {
         {trip?.status === "active" && (
           <Pressable
             style={styles.mapLink}
-            onPress={() => router.push("/trip/live-map")}
+            onPress={() => router.push(`/trip/live-map?tripId=${tripId}`)}
           >
             <Feather name="map" size={16} color={colors.tertiary} />
             <Text style={styles.mapLinkText}>Open Live Map</Text>
@@ -344,8 +391,11 @@ export default function DetailsScreen() {
         <View style={styles.telemetryBanner}>
           <Feather name="radio" size={14} color={colors.tertiary} />
           <Text style={styles.telemetryText}>
-            Live tracking comes online with the convoy — map view arrives in the
-            next build.
+            {trip?.status === "active" && gpsState === "sharing"
+              ? "Live location sharing is on — the convoy sees your position."
+              : trip?.status === "active" && gpsState === "denied"
+                ? "Location permission is off — enable it to share live tracking."
+                : "Live tracking comes online once the trip starts."}
           </Text>
         </View>
       </ScrollView>

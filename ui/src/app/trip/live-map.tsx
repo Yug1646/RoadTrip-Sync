@@ -1,29 +1,40 @@
 //? React & React Native
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 //? Expo
+import { useLocalSearchParams } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
+import * as Location from "expo-location";
 import WebView from "react-native-webview";
 
 //? Components & Styles
 import {
   borderRadius,
   colors,
-  globalStyles,
   spacing,
   typography,
 } from "@/constants/theme";
 import AppHeader from "@/components/ui/AppHeader";
 
 //? Services
+import { socket } from "@/services/socket";
+import { useAuth } from "@/contexts/AuthContext";
 
 //? Types
 
-//? Static Ola Maps map — the Web SDK in one HTML page, hosted in a WebView.
-//? Sockets + GPS markers arrive in Phase 6; center is hardcoded until then.
+//? Live Ola Maps map — the Web SDK in one HTML page, hosted in a WebView.
+//? Center comes from the user's GPS (fetched before the WebView mounts).
 //? NOTE: Ola follows MapLibre's [longitude, latitude] center order!
-const MAP_HTML = `
+//? The dbg overlay is temporary instrumentation — remove once live tracking
+//? is verified on both devices.
+const buildMapHtml = (center: [number, number]) => `
 <!DOCTYPE html>
 <html>
   <head>
@@ -35,32 +46,204 @@ const MAP_HTML = `
   </head>
   <body>
     <div id="map"></div>
+    <div
+      id="dbg"
+      style="position:fixed;top:4px;left:4px;background:#fff;padding:2px 6px;font:10px monospace;z-index:99;"
+    ></div>
     <script>
+      var myMap = null;
+      var markers = {};
+      var received = 0;
+      var pending = [];
+
+      function debugStatus() {
+        var el = document.getElementById("dbg");
+        if (!el) return;
+        var last = window.__last
+          ? " last=" + window.__last[1].toFixed(5) + "," + window.__last[2].toFixed(5)
+          : "";
+        el.textContent =
+          "INIT:" + (myMap ? "ok" : "waiting") + " CALLS:" + received + last;
+      }
+
+      function fitConvoy() {
+        var ids = Object.keys(markers);
+        if (!ids.length || !myMap) return;
+        if (ids.length === 1) {
+          myMap.jumpTo({
+            center: markers[ids[0]].getLngLat().toArray(),
+            zoom: 14,
+          });
+          return;
+        }
+        var lats = [];
+        var lngs = [];
+        ids.forEach(function (id) {
+          var p = markers[id].getLngLat();
+          lats.push(p.lat);
+          lngs.push(p.lng);
+        });
+        myMap.fitBounds(
+          [
+            [Math.min.apply(null, lngs), Math.min.apply(null, lats)],
+            [Math.max.apply(null, lngs), Math.max.apply(null, lats)],
+          ],
+          { padding: 60, maxZoom: 15, duration: 600 },
+        );
+      }
+
+      function upsertMarker(userId, lat, lng) {
+        if (!myMap) return;
+        var id = "u" + userId;
+        var pos = [lng, lat];
+        if (markers[id]) {
+          markers[id].setLngLat(pos);
+        } else {
+          var el = document.createElement("div");
+          el.style.cssText =
+            "width:16px;height:16px;border-radius:50%;background:#0e7490;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.4);";
+          markers[id] = new OlaMaps.Marker({ element: el, anchor: "center" })
+            .setLngLat(pos)
+            .addTo(myMap);
+        }
+        fitConvoy();
+      }
+
+      //? Defined immediately — early calls queue until the map is ready
+      window.updateConvoyMarker = function (userId, lat, lng) {
+        received++;
+        window.__last = [userId, lat, lng];
+        debugStatus();
+        if (!myMap) {
+          pending.push([userId, lat, lng]);
+          return;
+        }
+        upsertMarker(userId, lat, lng);
+      };
+
+      function onMessage(event) {
+        try {
+          var data = JSON.parse(event.data);
+          if (data && data.type === "location") {
+            window.updateConvoyMarker(data.userId, data.lat, data.lng);
+          }
+        } catch (err) {}
+      }
+      document.addEventListener("message", onMessage);
+      window.addEventListener("message", onMessage);
+
       (async () => {
         const olaMaps = new OlaMaps({
           apiKey: "${process.env.EXPO_PUBLIC_OLA_MAPS_KEY}",
         });
-        await olaMaps.init({
+        myMap = await olaMaps.init({
           style:
             "https://api.olamaps.io/tiles/vector/v1/styles/default-light-standard/style.json",
           container: "map",
-          center: [77.23, 28.61],
-          zoom: 12,
+          center: [${center[0]}, ${center[1]}],
+          zoom: 14,
         });
+        pending.forEach(function (p) {
+          upsertMarker(p[0], p[1], p[2]);
+        });
+        pending = [];
+        debugStatus();
       })();
     </script>
   </body>
 </html>
 `;
 
-//? Static roster — design phase. Real positions arrive with sockets + GPS
-const ROSTER = [
-  { id: "1", name: "Yug Jain", vehicle: "Car", live: true },
-  { id: "2", name: "Tony Stark", vehicle: "Motorcycle", live: true },
-  { id: "3", name: "Peter Parker", vehicle: "Transit", live: false },
-];
-
 export default function LiveMapScreen() {
+  const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const webViewRef = useRef<ComponentRef<typeof WebView>>(null);
+  const webReady = useRef(false);
+  const queued = useRef<
+    Array<{ userId: number; lat: number; lng: number }>
+  >([]);
+  const [initialCenter, setInitialCenter] = useState<
+    [number, number] | null
+  >(null);
+  const { user } = useAuth();
+
+  const injectLocation = (data: {
+    userId: number;
+    lat: number;
+    lng: number;
+  }) => {
+    webViewRef.current?.injectJavaScript(
+      `window.updateConvoyMarker(${data.userId}, ${data.lat}, ${data.lng}); true;`,
+    );
+  };
+
+  //? Positions received while the page loads are buffered, then flushed
+  //? the moment it is ready — nothing is lost, no waiting for the next tick
+  const flushQueued = () => {
+    if (webReady.current) return;
+    webReady.current = true;
+    queued.current.forEach((item) => injectLocation(item));
+    queued.current = [];
+    //? Seed the user's own dot instantly at the map's opening position
+    if (user?.userId && initialCenter) {
+      injectLocation({
+        userId: user.userId,
+        lat: initialCenter[1],
+        lng: initialCenter[0],
+      });
+    }
+  };
+
+  const queueLocation = (data: {
+    userId: number;
+    lat: number;
+    lng: number;
+  }) => {
+    if (!webReady.current) {
+      queued.current.push(data);
+      return;
+    }
+    injectLocation(data);
+  };
+
+  //? Open the map centered on the user's real position
+  useEffect(() => {
+    (async () => {
+      try {
+        const { status } = await Location.requestForegroundPermissionsAsync();
+        if (status !== "granted") {
+          setInitialCenter([77.23, 28.61]); // fallback
+          return;
+        }
+        const { coords } = await Location.getCurrentPositionAsync({
+          accuracy: Location.Accuracy.High,
+        });
+        setInitialCenter([coords.longitude, coords.latitude]);
+      } catch {
+        setInitialCenter([77.23, 28.61]);
+      }
+    })();
+  }, []);
+
+  //? Socket positions -> the WebView, scoped to this trip
+  useEffect(() => {
+    const numericTripId = Number(tripId);
+    const handleLocation = (data: {
+      tripId?: number;
+      userId: number;
+      lat: number;
+      lng: number;
+    }) => {
+      if (numericTripId && data.tripId && data.tripId !== numericTripId) {
+        return;
+      }
+      queueLocation(data);
+    };
+    socket.on("location:update", handleLocation);
+    return () => {
+      socket.off("location:update", handleLocation);
+    };
+  }, [tripId]);
+
   return (
     <SafeAreaView style={styles.screen}>
       <AppHeader title="Live Map" />
@@ -69,49 +252,25 @@ export default function LiveMapScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.mapCard}>
-          <WebView
-            source={{ html: MAP_HTML }}
-            style={styles.mapWeb}
-            startInLoadingState
-          />
-        </View>
-
-        <View style={[globalStyles.card, styles.rosterCard]}>
-          <Text style={[globalStyles.h3, styles.sectionTitle]}>
-            Travel Group
-          </Text>
-          {ROSTER.map((member) => (
-            <View key={member.id} style={styles.rosterRow}>
-              <View style={styles.memberAvatar}>
-                <Text style={styles.memberAvatarText}>
-                  {member.name.charAt(0)}
-                </Text>
-              </View>
-              <View style={styles.memberInfo}>
-                <Text style={styles.memberName}>{member.name}</Text>
-                <Text style={styles.memberMeta}>{member.vehicle}</Text>
-              </View>
-              <View
-                style={[styles.livePill, !member.live && styles.livePillOff]}
-              >
-                <View
-                  style={[styles.liveDot, !member.live && styles.liveDotOff]}
-                />
-                <Text
-                  style={[styles.liveText, !member.live && styles.liveTextOff]}
-                >
-                  {member.live ? "Live" : "Offline"}
-                </Text>
-              </View>
+          {initialCenter ? (
+            <WebView
+              ref={webViewRef}
+              source={{ html: buildMapHtml(initialCenter) }}
+              style={styles.mapWeb}
+              startInLoadingState
+              onLoadEnd={flushQueued}
+            />
+          ) : (
+            <View style={styles.locating}>
+              <Text style={styles.locatingText}>Finding your location…</Text>
             </View>
-          ))}
+          )}
         </View>
 
         <View style={styles.infoBanner}>
           <Feather name="radio" size={14} color={colors.tertiary} />
           <Text style={styles.infoText}>
-            Live tracking comes online with the convoy — positions update every
-            few seconds once the trip is active.
+            Markers appear here as convoy members share their live location.
           </Text>
         </View>
       </ScrollView>
@@ -142,75 +301,15 @@ const styles = StyleSheet.create({
   mapWeb: {
     flex: 1,
   },
-  rosterCard: {
-    gap: spacing.sm,
-    alignSelf: "stretch",
-  },
-  sectionTitle: {
-    marginBottom: spacing.xs,
-  },
-  rosterRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  memberAvatar: {
-    width: 34,
-    height: 34,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.tertiary,
+  locating: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: colors.tertiaryLight,
   },
-  memberAvatarText: {
+  locatingText: {
     fontSize: typography.size.sm,
-    fontFamily: typography.fontFamily.bold,
-    color: colors.neutral.white,
-  },
-  memberInfo: {
-    flex: 1,
-    gap: 1,
-  },
-  memberName: {
-    fontSize: typography.size.sm,
-    fontFamily: typography.fontFamily.semibold,
-    color: colors.primary,
-  },
-  memberMeta: {
-    fontSize: typography.size.xs,
     color: colors.neutral.body,
-  },
-  livePill: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.secondaryLight,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 3,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    borderRadius: borderRadius.full,
-    backgroundColor: colors.secondary,
-  },
-  liveText: {
-    fontSize: 10,
-    fontFamily: typography.fontFamily.bold,
-    color: colors.secondary,
-  },
-  livePillOff: {
-    backgroundColor: colors.neutral.card,
-    borderWidth: 1,
-    borderColor: colors.neutral.border,
-  },
-  liveDotOff: {
-    backgroundColor: colors.neutral.placeholder,
-  },
-  liveTextOff: {
-    color: colors.neutral.placeholder,
   },
   infoBanner: {
     flexDirection: "row",
