@@ -5,8 +5,15 @@ info:
 
 http:
   method: POST
-  url: "{{base}}/register"
-  auth: inherit
+  url: "{{base}}/auth/register"
+  body:
+    type: json
+    data: |-
+      {
+        "username":"Stephen Strange",
+        "email" : "stephen@gmail.com",
+        "password" : "stephen@123"
+      }
 
 settings:
   encodeUrl: true

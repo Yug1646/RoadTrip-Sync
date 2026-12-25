@@ -2,6 +2,7 @@ name: local
 variables:
   - name: base
     value: http://localhost:8080/api
-    description: ""
   - name: basetrips
     value: http://localhost:8080/api/trips
+  - name: userAToken
+    value: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImlhdCI6MTc5NDQ3NjMxNCwiZXhwIjoxNzk0NTYyNzE0fQ.XoiIehv0VS4_sXw0AiM1jFBkrdTVDhd17pK5fmdBDmQ

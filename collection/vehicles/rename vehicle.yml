@@ -8,12 +8,20 @@ http:
   url: "{{basetrips}}/:tripId/vehicles/:vehicleId"
   params:
     - name: tripId
-      value: ""
+      value: "8"
       type: path
     - name: vehicleId
-      value: ""
+      value: "12"
       type: path
-  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "type" : "car"
+      }
+  auth:
+    type: bearer
+    token: "{{userBToken}}"
 
 settings:
   encodeUrl: true

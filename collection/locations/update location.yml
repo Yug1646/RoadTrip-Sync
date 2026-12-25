@@ -8,9 +8,18 @@ http:
   url: "{{basetrips}}/:tripId/location"
   params:
     - name: tripId
-      value: ""
+      value: "10"
       type: path
-  auth: inherit
+  body:
+    type: json
+    data: |-
+      {
+        "latitude": 33.74,
+        "longitude": -84.00
+      }
+  auth:
+    type: bearer
+    token: "{{userBToken}}"
 
 settings:
   encodeUrl: true

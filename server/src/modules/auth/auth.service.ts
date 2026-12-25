@@ -1,0 +1,43 @@
+import { db } from "../../db/index.js";
+import { users } from "../../db/schema.js";
+import { AppError } from "../../utils/AppError.js";
+import { comparePassword, hashPassword } from "../../utils/passwords.js";
+import { toUserResponse } from "../../dto/user.dto.js";
+import { findUserByEmail, findUserByUsername } from "../users/user.queries.js";
+
+//? Create new user
+export const createUser = async (
+  username: string,
+  email: string,
+  password: string,
+) => {
+  const existingUser = await findUserByEmail(email);
+  const usernameTaken = await findUserByUsername(username);
+  
+  if (existingUser) {
+    throw new AppError(409, "Email already taken");
+  }
+  if (usernameTaken) {
+    throw new AppError(409, "Username already taken");
+  }
+
+  const passwordHash = await hashPassword(password);
+  const [created] = await db
+    .insert(users)
+    .values({ username, email, passwordHash: passwordHash })
+    .returning();
+  return toUserResponse(created);
+};
+
+//? Authenticate user
+export const authenticateUser = async (email: string, password: string) => {
+  const user = await findUserByEmail(email);
+  if (!user) {
+    throw new AppError(401, "Invalid credentials");
+  }
+  const passwordIsValid = await comparePassword(password, user.passwordHash);
+  if (!passwordIsValid) {
+    throw new AppError(401, "Invalid credentials");
+  }
+  return toUserResponse(user);
+};

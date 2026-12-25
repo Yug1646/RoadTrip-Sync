@@ -40,3 +40,11 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+/roadTrip Screens
+
+TODO.md
+ENDPOINTS.md
+
+# raw generated logo (has a watermark; icon.png is the cleaned version)
+/assets/images/Original\ Logo.png

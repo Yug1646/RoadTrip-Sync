@@ -57,13 +57,9 @@ Frequent updates flow through the real-time layer; the database only stores each
 ```
 RoadTrip Sync/
 ├── collection/   Bruno / OpenCollection API requests
-├── ui/           React Native + TypeScript app (Expo) — Phase 4 scaffolded
+├── ui/           React Native + TypeScript app (Expo) — Phase 5: dynamic UI + realtime sockets done, GPS/maps next
 ├── server/       Node.js + TypeScript REST API (complete)
 └── docs/         Design documents
 ```
 
 Backend progress is tracked in [server/README.md](server/README.md).
-
-## Status
-
-Phase 2 and 3 **complete** — backend fully built and tested (21 REST endpoints). **Phase 4 started** — React Native (Expo) app scaffolded in `ui/`; mobile plan lives in `ui/README.md`. Socket.IO is implemented alongside Phase 4.

@@ -6,7 +6,18 @@ info:
 http:
   method: POST
   url: "{{basetrips}}/"
-  auth: inherit
+  body:
+    type: json
+    data: |-
+      { 
+        "name": "College Reunion", 
+        "startLocation": "Boston, MA", 
+        "endLocation": "Cape Cod, MA", 
+        "type": "car" 
+      }
+  auth:
+    type: bearer
+    token: "{{userBToken}}"
 
 settings:
   encodeUrl: true

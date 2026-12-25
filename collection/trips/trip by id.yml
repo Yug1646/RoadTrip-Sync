@@ -5,12 +5,14 @@ info:
 
 http:
   method: GET
-  url: "{{basetrips}}/:id"
+  url: "{{basetrips}}/:tripId"
   params:
-    - name: id
-      value: ""
+    - name: tripId
+      value: "-1"
       type: path
-  auth: inherit
+  auth:
+    type: bearer
+    token: "{{userAToken}}"
 
 settings:
   encodeUrl: true
