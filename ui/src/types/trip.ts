@@ -38,6 +38,10 @@ export type TripResponse = {
   endLocation: string;
   createdBy: number;
   status: TripStatus;
+  startLat?: number | null;
+  startLng?: number | null;
+  endLat?: number | null;
+  endLng?: number | null;
   hostName?: string;
 };
 
@@ -46,6 +50,10 @@ export type CreateTripPayload = {
   startLocation: string;
   endLocation: string;
   type: TravelMode;
+  startLat?: number;
+  startLng?: number;
+  endLat?: number;
+  endLng?: number;
 };
 
 export type JoinTripPayload = {

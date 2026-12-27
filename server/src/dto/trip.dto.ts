@@ -6,6 +6,10 @@ export const toTripResponse = (trip: {
   endLocation: string;
   createdBy: number;
   status: string;
+  startLat?: number | null;
+  startLng?: number | null;
+  endLat?: number | null;
+  endLng?: number | null;
 }) => ({
   id: trip.id,
   name: trip.name,
@@ -14,4 +18,8 @@ export const toTripResponse = (trip: {
   endLocation: trip.endLocation,
   createdBy: trip.createdBy,
   status: trip.status,
+  startLat: trip.startLat,
+  startLng: trip.startLng,
+  endLat: trip.endLat,
+  endLng: trip.endLng,
 });

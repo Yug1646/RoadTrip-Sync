@@ -5,6 +5,10 @@ export const createTripSchema = z.object({
   startLocation: z.string().min(1).max(255),
   endLocation: z.string().min(1).max(255),
   type: z.enum(["car", "motorcycle", "public_transport", "walk", "other"]),
+  startLat: z.number().min(-90).max(90).optional(),
+  startLng: z.number().min(-180).max(180).optional(),
+  endLat: z.number().min(-90).max(90).optional(),
+  endLng: z.number().min(-180).max(180).optional(),
 });
 
 export const updateTripSchema = z

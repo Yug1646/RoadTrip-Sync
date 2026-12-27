@@ -9,6 +9,8 @@ import {
   varchar,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
+
+//? USERS Table
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   email: varchar("email", { length: 255 }).notNull().unique(),
@@ -22,6 +24,7 @@ export const users = pgTable("users", {
     .notNull(),
 });
 
+//? TRIPS Table
 export const trips = pgTable(
   "trips",
   {
@@ -33,6 +36,10 @@ export const trips = pgTable(
     status: varchar("status").notNull(),
     startLocation: varchar("start_location").notNull(),
     endLocation: varchar("end_location").notNull(),
+    startLat: doublePrecision("start_lat"),
+    startLng: doublePrecision("start_lng"),
+    endLat: doublePrecision("end_lat"),
+    endLng: doublePrecision("end_lng"),
     joinCode: varchar("join_code", { length: 10 }).notNull().unique(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -49,6 +56,7 @@ export const trips = pgTable(
   ],
 );
 
+//? VEHICLES TABLE
 export const vehicles = pgTable("vehicles", {
   id: serial("id").primaryKey(),
   tripId: integer("trip_id")
@@ -63,6 +71,7 @@ export const vehicles = pgTable("vehicles", {
     .notNull(),
 });
 
+//? LOCATION TABLE
 export const locations = pgTable(
   "locations",
   {
