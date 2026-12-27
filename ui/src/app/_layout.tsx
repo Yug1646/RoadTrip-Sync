@@ -1,5 +1,6 @@
 //? React & React Native
 import { useEffect } from "react";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 //? Expo
 import { Stack, useSegments, useRouter } from "expo-router";
@@ -68,12 +69,14 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <AuthProvider>
-      <AuthGate>
-        <Stack screenOptions={{ headerShown: false }}>
-          <Stack.Screen name="(tabs)" />
-        </Stack>
-      </AuthGate>
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <AuthGate>
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
+          </Stack>
+        </AuthGate>
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

@@ -469,7 +469,7 @@ export default function CreateScreen() {
                     color={colors.neutral.body}
                   />
                   <Text style={styles.createdMeta}>
-                    142 miles • ~2h 45m along CA-1S
+                    Convoy ready — share the passcode with your group
                   </Text>
                 </View>
 

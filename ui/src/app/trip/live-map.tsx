@@ -27,7 +27,7 @@ import AppHeader from "@/components/ui/AppHeader";
 
 //? Services
 import { getTripById } from "@/services/trips";
-import { geocodeAddress, getRoutePolyline } from "@/services/ola";
+import { geocodeAddress, getRoute } from "@/services/ola";
 
 //? Types
 import type { TripResponse } from "@/types/trip";
@@ -225,6 +225,10 @@ export default function LiveMapScreen() {
     [number, number] | null
   >(null);
   const [polyline, setPolyline] = useState<string | null>(null);
+  const [routeInfo, setRouteInfo] = useState<{
+    distanceMeters: number | null;
+    durationSeconds: number | null;
+  } | null>(null);
   const [routeFailed, setRouteFailed] = useState(false);
 
   //? Trip data — name for the header, names + coordinates for the route
@@ -273,14 +277,18 @@ export default function LiveMapScreen() {
     setRouteFailed(false);
     (async () => {
       try {
-        let encoded: string | null = null;
+        let route: {
+          polyline: string;
+          distanceMeters: number | null;
+          durationSeconds: number | null;
+        } | null = null;
         if (
           trip.startLat != null &&
           trip.startLng != null &&
           trip.endLat != null &&
           trip.endLng != null
         ) {
-          encoded = await getRoutePolyline(
+          route = await getRoute(
             { lat: trip.startLat, lng: trip.startLng },
             { lat: trip.endLat, lng: trip.endLng },
           );
@@ -288,20 +296,26 @@ export default function LiveMapScreen() {
           const start = await geocodeAddress(trip.startLocation);
           const end = await geocodeAddress(trip.endLocation);
           if (start && end) {
-            encoded = await getRoutePolyline(start, end);
+            route = await getRoute(start, end);
           }
         }
         if (cancelled) return;
         console.log(
           `[ROUTE] ${trip.startLocation} -> ${trip.endLocation} | polyline points: ${
-            encoded ? encoded.length : 0
-          }`,
+            route?.polyline ? route.polyline.length : 0
+          } | distance: ${route?.distanceMeters ?? "?"} m | duration: ${
+            route?.durationSeconds ?? "?"
+          } s`,
         );
-        if (!encoded) {
+        if (!route?.polyline) {
           setRouteFailed(true);
           return;
         }
-        setPolyline(encoded);
+        setPolyline(route.polyline);
+        setRouteInfo({
+          distanceMeters: route.distanceMeters,
+          durationSeconds: route.durationSeconds,
+        });
       } catch (error) {
         if (cancelled) return;
         console.log(
@@ -315,6 +329,24 @@ export default function LiveMapScreen() {
       cancelled = true;
     };
   }, [trip]);
+
+  //? Human-readable distance / ETA from the Directions response
+  const routeMetaText = routeInfo
+    ? [
+        routeInfo.distanceMeters != null
+          ? `${(routeInfo.distanceMeters / 1000).toFixed(1)} km`
+          : null,
+        routeInfo.durationSeconds != null
+          ? `~${
+              routeInfo.durationSeconds >= 3600
+                ? `${Math.floor(routeInfo.durationSeconds / 3600)} h `
+                : ""
+            }${Math.max(1, Math.round((routeInfo.durationSeconds % 3600) / 60))} min`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : "";
 
   //? (Re)inject the route whenever the page signals ready or a new route
   //? arrives — covers first load, webview reloads and new trips
@@ -371,6 +403,13 @@ export default function LiveMapScreen() {
                 {trip.status === "active" ? "ACTIVE" : trip.status.toUpperCase()}
               </Text>
             </View>
+          </View>
+        )}
+
+        {routeMetaText !== "" && (
+          <View style={styles.routeMetaChip}>
+            <Feather name="navigation" size={12} color={colors.primary} />
+            <Text style={styles.routeMetaText}>{routeMetaText}</Text>
           </View>
         )}
 
@@ -469,6 +508,23 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontFamily: typography.fontFamily.bold,
     color: colors.neutral.body,
+  },
+  routeMetaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+    alignSelf: "center",
+    backgroundColor: colors.neutral.card,
+    borderWidth: 1,
+    borderColor: colors.neutral.border,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+  },
+  routeMetaText: {
+    fontSize: typography.size.xs,
+    fontFamily: typography.fontFamily.semibold,
+    color: colors.primary,
   },
   mapCard: {
     height: 420,

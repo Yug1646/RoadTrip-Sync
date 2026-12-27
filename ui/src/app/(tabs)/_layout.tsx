@@ -5,6 +5,7 @@ import { Text, View, StyleSheet } from "react-native";
 import { Tabs } from "expo-router";
 import { Image } from "expo-image";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 //? Components & Styles
 import UserAvatar from "@/components/ui/UserAvatar";
@@ -27,6 +28,9 @@ function HeaderTitle({ title }: { title: string }) {
 }
 
 export default function TabLayout() {
+  //? Android 3-button nav draws over the tab bar in edge-to-edge mode —
+  //? lift the bar above the system buttons with the bottom inset
+  const insets = useSafeAreaInsets();
   return (
     <Tabs
       screenOptions={{
@@ -34,7 +38,11 @@ export default function TabLayout() {
         headerRightContainerStyle: { paddingRight: spacing.md },
         tabBarActiveTintColor: colors.secondary,
         tabBarInactiveTintColor: colors.neutral.placeholder,
-        tabBarStyle: { backgroundColor: colors.neutral.card, height: 60 },
+        tabBarStyle: {
+          backgroundColor: colors.neutral.card,
+          height: 60 + insets.bottom,
+          paddingBottom: insets.bottom,
+        },
       }}
     >
       <Tabs.Screen

@@ -114,11 +114,16 @@ export async function placeDetailsCoords(
     : null;
 }
 
-//? Real road route between two points (Directions API) -> encoded polyline
-export async function getRoutePolyline(
+//? Real road route between two points (Directions API)
+//? -> encoded polyline + distance/duration for display
+export async function getRoute(
   origin: { lat: number; lng: number },
   destination: { lat: number; lng: number },
-): Promise<string | null> {
+): Promise<{
+  polyline: string;
+  distanceMeters: number | null;
+  durationSeconds: number | null;
+} | null> {
   if (!API_KEY) return null;
   const res = await fetch(
     `${OLA_BASE}/routing/v1/directions?origin=${origin.lat},${origin.lng}&destination=${destination.lat},${destination.lng}&overview=full&api_key=${API_KEY}`,
@@ -126,5 +131,12 @@ export async function getRoutePolyline(
   );
   if (!res.ok) return null;
   const data = await res.json();
-  return data.routes?.[0]?.overview_polyline ?? null;
+  const route = data.routes?.[0];
+  if (!route?.overview_polyline) return null;
+  const leg = route.legs?.[0];
+  return {
+    polyline: route.overview_polyline,
+    distanceMeters: typeof leg?.distance === "number" ? leg.distance : null,
+    durationSeconds: typeof leg?.duration === "number" ? leg.duration : null,
+  };
 }

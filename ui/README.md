@@ -28,8 +28,9 @@ React Native + TypeScript app built with **Expo Router**. Frontend for the RoadT
 - Forgot Password screen: static UI only (the real reset flow needs an email service)
 - Offline: with no connection at startup the token is kept, but the app still sends you to the auth screen (no cached profile yet)
 - Persist `location:update` coordinates via the locations service (the socket currently broadcasts without saving; now testable — real GPS ticks exist)
-- Two-phone verification: second device in Expo Go joining the same trip (both dots live), then remove the temporary debug overlay from the Live Map HTML
-- Phase 6 remainder: backend deploy (Neon/Supabase) → Android APK via EAS with `EXPO_PUBLIC_API_URL` pointed at the deployed URL (build after deploy — the URL is baked in), notifications, CORS lockdown + rate-limiter wait-time message
+- Backend deployed on Render ✓ (`roadtrip-sync-api.onrender.com`, health verified) — remaining: Android APK rebuild (keyboard + tab-bar fixes included), notifications, CORS lockdown + rate-limiter wait-time message
+
+- Android 15 edge-to-edge: keyboards resize windows via `softwareKeyboardLayoutMode: "resize"` (app.json) and the tab bar lifts above the 3-button system nav with safe-area bottom insets (`useSafeAreaInsets` + `SafeAreaProvider` at root). Manifest changes require an APK rebuild.
 
 ## Notes
 
