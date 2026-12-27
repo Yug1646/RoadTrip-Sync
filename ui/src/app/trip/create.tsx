@@ -34,6 +34,8 @@ import { MODE_OPTIONS } from "@/constants/modes";
 import { createTrip } from "@/services/trips";
 import {
   autocompletePlaces,
+  geocodeText,
+  placeDetailsCoords,
   reverseGeocode,
   type PlaceSuggestion,
 } from "@/services/ola";
@@ -55,6 +57,14 @@ export default function CreateScreen() {
     "start" | "destination" | null
   >(null);
   const [locating, setLocating] = useState(false);
+  const [startCoords, setStartCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
+  const [endCoords, setEndCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [createdTripId, setCreatedTripId] = useState<string | null>(null);
   const router = useRouter();
 
@@ -81,12 +91,26 @@ export default function CreateScreen() {
     return () => clearTimeout(timer);
   }, [startLocation, destination, activeField]);
 
-  const pickSuggestion = (suggestion: PlaceSuggestion) => {
+  const pickSuggestion = async (suggestion: PlaceSuggestion) => {
     const shortName = suggestion.mainText || suggestion.description;
+    let coords: { lat: number; lng: number } | null = null;
+    if (
+      typeof suggestion.lat === "number" &&
+      typeof suggestion.lng === "number"
+    ) {
+      coords = { lat: suggestion.lat, lng: suggestion.lng };
+    } else if (suggestion.placeId) {
+      coords = await placeDetailsCoords(suggestion.placeId);
+    }
+    if (!coords) {
+      coords = await geocodeText(shortName);
+    }
     if (activeField === "start") {
       setStartLocation(shortName);
+      setStartCoords(coords);
     } else {
       setDestination(shortName);
+      setEndCoords(coords);
     }
     setSuggestions([]);
     setActiveField(null);
@@ -109,6 +133,7 @@ export default function CreateScreen() {
       setStartLocation(
         address ?? `${coords.latitude.toFixed(5)}, ${coords.longitude.toFixed(5)}`,
       );
+      setStartCoords({ lat: coords.latitude, lng: coords.longitude });
       setActiveField(null);
       setSuggestions([]);
     } catch {
@@ -143,6 +168,10 @@ export default function CreateScreen() {
         startLocation,
         endLocation: destination,
         type: mode,
+        startLat: startCoords?.lat,
+        startLng: startCoords?.lng,
+        endLat: endCoords?.lat,
+        endLng: endCoords?.lng,
       });
       setJoinCode(response.joinCode);
       setCreatedTripId(String(response.id));
@@ -232,6 +261,7 @@ export default function CreateScreen() {
                   value={startLocation}
                   onChangeText={(text) => {
                     setActiveField("start");
+                    setStartCoords(null);
                     setStartLocation(text);
                   }}
                   onFocus={() => setActiveField("start")}
@@ -295,6 +325,7 @@ export default function CreateScreen() {
                   value={destination}
                   onChangeText={(text) => {
                     setActiveField("destination");
+                    setEndCoords(null);
                     setDestination(text);
                   }}
                   onFocus={() => setActiveField("destination")}

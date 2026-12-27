@@ -79,6 +79,41 @@ export async function geocodeAddress(
   return first ? { lat: first.lat as number, lng: first.lng as number } : null;
 }
 
+//? Address text -> coordinates (Geocoding API — reliable for typed names)
+export async function geocodeText(
+  address: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const query = address.trim();
+  if (!API_KEY || !query) return null;
+  const res = await fetch(
+    `${OLA_BASE}/places/v1/geocode?address=${encodeURIComponent(query)}&api_key=${API_KEY}`,
+  );
+  if (!res.ok) return null;
+  const data = await res.json();
+  const first = data.geocodingResults?.[0];
+  const loc = first?.geometry?.location;
+  return loc && typeof loc.lat === "number" && typeof loc.lng === "number"
+    ? { lat: loc.lat, lng: loc.lng }
+    : null;
+}
+
+//? Autocomplete place id -> coordinates (Place Details API)
+export async function placeDetailsCoords(
+  placeId: string,
+): Promise<{ lat: number; lng: number } | null> {
+  if (!API_KEY || !placeId) return null;
+  const res = await fetch(
+    `${OLA_BASE}/places/v1/details?place_id=${encodeURIComponent(placeId)}&api_key=${API_KEY}`,
+  );
+  if (!res.ok) return null;
+  const data = await res.json();
+  const loc =
+    data.result?.geometry?.location ?? data.results?.[0]?.geometry?.location;
+  return loc && typeof loc.lat === "number" && typeof loc.lng === "number"
+    ? { lat: loc.lat, lng: loc.lng }
+    : null;
+}
+
 //? Real road route between two points (Directions API) -> encoded polyline
 export async function getRoutePolyline(
   origin: { lat: number; lng: number },
