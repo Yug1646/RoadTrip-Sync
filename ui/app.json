@@ -12,7 +12,8 @@
         "backgroundColor": "#0F2942"
       },
       "predictiveBackGestureEnabled": false,
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode":"resize",
+      "package": "com.yugsteam.roadtripsync"
     },
     "web": {
       "output": "static",
