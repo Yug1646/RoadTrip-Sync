@@ -89,6 +89,13 @@ export default function TripsScreen() {
       chip.key === "all" ? chip.label : `${chip.label} (${countFor(chip.key)})`,
   }));
 
+  //? Active trips surface first, then planned, then completed
+  const STATUS_ORDER: Record<TripStatus, number> = {
+    active: 0,
+    planned: 1,
+    completed: 2,
+  };
+
   const visibleTrips = trips
     .filter((trip) => filter === "all" || trip.status === filter)
     .filter((trip) => {
@@ -99,7 +106,10 @@ export default function TripsScreen() {
         trip.startLocation.toLowerCase().includes(q) ||
         trip.endLocation.toLowerCase().includes(q)
       );
-    });
+    })
+    .sort(
+      (a, b) => (STATUS_ORDER[a.status] ?? 3) - (STATUS_ORDER[b.status] ?? 3),
+    );
 
   return (
     <ScrollView

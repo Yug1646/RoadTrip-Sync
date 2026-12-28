@@ -168,26 +168,30 @@ export default function JoinScreen() {
                   style={[styles.modeCell, isSelected && styles.modeCellActive]}
                   onPress={() => setMode(option.value)}
                 >
-                  <Feather
-                    name={isSelected ? "check-circle" : "circle"}
-                    size={16}
-                    color={
-                      isSelected ? colors.secondary : colors.neutral.placeholder
-                    }
-                  />
-                  <MaterialIcons
-                    name={option.icon}
-                    size={16}
-                    color={isSelected ? colors.secondary : colors.primary}
-                  />
-                  <Text
-                    style={[
-                      styles.modeCellText,
-                      isSelected && styles.modeCellTextActive,
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
+                  <View style={styles.modeIconTile}>
+                    <MaterialIcons
+                      name={option.icon}
+                      size={18}
+                      color={isSelected ? colors.secondary : colors.primary}
+                    />
+                  </View>
+                  <View style={styles.modeText}>
+                    <Text style={styles.modeLabel} numberOfLines={1}>
+                      {option.label}
+                    </Text>
+                    <Text style={styles.modeSubtitle} numberOfLines={1}>
+                      {option.subtitle}
+                    </Text>
+                  </View>
+                  {isSelected && (
+                    <View style={styles.modeCheck}>
+                      <Feather
+                        name="check"
+                        size={12}
+                        color={colors.neutral.white}
+                      />
+                    </View>
+                  )}
                 </Pressable>
               );
             })}
@@ -279,30 +283,51 @@ const styles = StyleSheet.create({
   },
   modeCell: {
     flexGrow: 1,
-    flexBasis: "30%",
+    flexBasis: "46%",
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.xs,
     backgroundColor: colors.neutral.card,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderColor: colors.neutral.border,
     borderRadius: borderRadius.md,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.sm,
+    padding: spacing.sm,
   },
   modeCellActive: {
     backgroundColor: colors.secondaryLight,
     borderColor: colors.secondary,
   },
-  modeCellText: {
-    fontSize: typography.size.xs,
-    fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
-    flexShrink: 1,
+  modeIconTile: {
+    width: 32,
+    height: 32,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.tertiaryLight,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  modeCellTextActive: {
+  modeText: {
+    flex: 1,
+    gap: 1,
+  },
+  modeLabel: {
+    fontSize: typography.size.sm,
     fontFamily: typography.fontFamily.bold,
-    color: colors.secondary,
+    color: colors.primary,
+  },
+  modeSubtitle: {
+    fontSize: 10,
+    color: colors.neutral.body,
+  },
+  modeCheck: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    width: 18,
+    height: 18,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
   },
   meshBanner: {
     flexDirection: "row",

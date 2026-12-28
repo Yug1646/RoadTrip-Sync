@@ -155,7 +155,7 @@ export default function ProfileScreen() {
       </View>
 
       <View style={styles.statsCard}>
-        <Text style={[globalStyles.h3, styles.statsTitle]}>Trip Stats</Text>
+        <Text style={[globalStyles.h3, styles.statsTitle]}>Overview</Text>
         <View style={styles.statsRow}>
           <View style={styles.statTile}>
             <Text style={styles.statValue}>{joinedSince}</Text>

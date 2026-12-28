@@ -45,8 +45,17 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
 <html>
   <head>
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL@24,400,0,0"
+      rel="stylesheet"
+    />
     <style>
       html, body, #map { width: 100%; height: 100%; margin: 0; background: #e8eef5; }
+      .ms { font-family: "Material Symbols Outlined"; }
+      .maplibregl-marker svg, .olamaps-marker svg {
+        max-width: 22px;
+        max-height: 28px;
+      }
     </style>
     <script src="https://www.unpkg.com/olamaps-web-sdk@latest/dist/olamaps-web-sdk.umd.js"></script>
   </head>
@@ -158,30 +167,32 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
         endpointMarkers = [];
       }
       function makeEndpoint(pos, color, tag) {
-        var el = document.createElement("div");
-        el.style.cssText =
-          "display:flex;flex-direction:column;align-items:center;gap:2px;";
-        var label = document.createElement("div");
-        label.style.cssText =
-          "background:#0F2942;color:#ffffff;padding:1px 6px;border-radius:999px;font:700 9px 'Plus Jakarta Sans',sans-serif;white-space:nowrap;";
-        label.textContent = tag;
-        var dot = document.createElement("div");
-        dot.style.cssText =
-          "width:14px;height:14px;border-radius:50%;background:" +
-          color +
-          ";border:2px solid #ffffff;box-shadow:0 1px 4px rgba(0,0,0,0.4);";
-        el.appendChild(label);
-        el.appendChild(dot);
-        return new OlaMaps.Marker({ element: el, anchor: "center" })
-          .setLngLat(pos)
-          .addTo(myMap);
+        //? Navy label pill floats above the SDK's colored pin
+        var pill = document.createElement("div");
+        pill.style.cssText =
+          "background:#0F2942;color:#ffffff;padding:2px 8px;border-radius:999px;font:700 9px 'Plus Jakarta Sans',sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.3);margin-bottom:28px;";
+        pill.textContent = tag;
+        endpointMarkers.push(
+          new OlaMaps.Marker({ element: pill, offset: [0, -34] })
+            .setLngLat(pos)
+            .addTo(myMap),
+        );
+        endpointMarkers.push(
+          new OlaMaps.Marker({ color: color, scale: 0.7 })
+            .setLngLat(pos)
+            .addTo(myMap),
+        );
       }
       function addEndpointMarkers() {
         endpointMarkers.push(
           makeEndpoint(routeCoords[0], "#16a34a", "START"),
         );
         endpointMarkers.push(
-          makeEndpoint(routeCoords[routeCoords.length - 1], "#fe6a34", "END"),
+          makeEndpoint(
+            routeCoords[routeCoords.length - 1],
+            "#fe6a34",
+            "END",
+          ),
         );
       }
       window.drawRoute = drawRouteNow;
@@ -230,6 +241,13 @@ export default function LiveMapScreen() {
     durationSeconds: number | null;
   } | null>(null);
   const [routeFailed, setRouteFailed] = useState(false);
+
+  function formatDuration(seconds: number): string {
+    const mins = Math.max(1, Math.round(seconds / 60));
+    return mins >= 60
+      ? `${Math.floor(mins / 60)} h ${mins % 60} min`
+      : `${mins} min`;
+  }
 
   //? Trip data — name for the header, names + coordinates for the route
   useEffect(() => {
@@ -330,24 +348,6 @@ export default function LiveMapScreen() {
     };
   }, [trip]);
 
-  //? Human-readable distance / ETA from the Directions response
-  const routeMetaText = routeInfo
-    ? [
-        routeInfo.distanceMeters != null
-          ? `${(routeInfo.distanceMeters / 1000).toFixed(1)} km`
-          : null,
-        routeInfo.durationSeconds != null
-          ? `~${
-              routeInfo.durationSeconds >= 3600
-                ? `${Math.floor(routeInfo.durationSeconds / 3600)} h `
-                : ""
-            }${Math.max(1, Math.round((routeInfo.durationSeconds % 3600) / 60))} min`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(" · ")
-    : "";
-
   //? (Re)inject the route whenever the page signals ready or a new route
   //? arrives — covers first load, webview reloads and new trips
   useEffect(() => {
@@ -406,10 +406,35 @@ export default function LiveMapScreen() {
           </View>
         )}
 
-        {routeMetaText !== "" && (
-          <View style={styles.routeMetaChip}>
-            <Feather name="navigation" size={12} color={colors.primary} />
-            <Text style={styles.routeMetaText}>{routeMetaText}</Text>
+        {routeInfo && (
+          <View style={styles.routeMetaCard}>
+            <View style={styles.routeMetaCell}>
+              <View style={styles.routeMetaIconTile}>
+                <Feather name="navigation" size={16} color={colors.secondary} />
+              </View>
+              <View style={styles.routeMetaInfo}>
+                <Text style={styles.routeMetaLabel}>DISTANCE</Text>
+                <Text style={styles.routeMetaValue}>
+                  {routeInfo.distanceMeters != null
+                    ? `${(routeInfo.distanceMeters / 1000).toFixed(1)} km`
+                    : "—"}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.routeMetaDivider} />
+            <View style={styles.routeMetaCell}>
+              <View style={styles.routeMetaIconTile}>
+                <Feather name="clock" size={16} color={colors.secondary} />
+              </View>
+              <View style={styles.routeMetaInfo}>
+                <Text style={styles.routeMetaLabel}>TIME</Text>
+                <Text style={styles.routeMetaValue}>
+                  {routeInfo.durationSeconds != null
+                    ? formatDuration(routeInfo.durationSeconds)
+                    : "—"}
+                </Text>
+              </View>
+            </View>
           </View>
         )}
 
@@ -509,22 +534,47 @@ const styles = StyleSheet.create({
     fontFamily: typography.fontFamily.bold,
     color: colors.neutral.body,
   },
-  routeMetaChip: {
+  routeMetaCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.xs,
-    alignSelf: "center",
     backgroundColor: colors.neutral.card,
     borderWidth: 1,
     borderColor: colors.neutral.border,
-    borderRadius: borderRadius.full,
-    paddingHorizontal: spacing.md,
-    paddingVertical: 5,
+    borderRadius: borderRadius.lg,
+    padding: spacing.md,
+    gap: spacing.md,
   },
-  routeMetaText: {
-    fontSize: typography.size.xs,
-    fontFamily: typography.fontFamily.semibold,
+  routeMetaCell: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+  },
+  routeMetaIconTile: {
+    width: 34,
+    height: 34,
+    borderRadius: borderRadius.md,
+    backgroundColor: colors.secondaryLight,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  routeMetaInfo: {
+    gap: 1,
+  },
+  routeMetaLabel: {
+    fontSize: 10,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.neutral.body,
+  },
+  routeMetaValue: {
+    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.bold,
     color: colors.primary,
+  },
+  routeMetaDivider: {
+    width: 1,
+    height: 28,
+    backgroundColor: colors.neutral.border,
   },
   mapCard: {
     height: 420,
