@@ -1,4 +1,5 @@
 import * as tripService from "../modules/trips/trip.service.js";
+import * as locationService from "../modules/locations/location.service.js";
 import { Server } from "socket.io";
 import { verifyToken } from "../utils/jwt.js";
 import type { Server as HttpServer } from "node:http";
@@ -68,6 +69,17 @@ export function initSocketServer(httpServer: HttpServer) {
       console.log(
         `[socket] location:update user=${socket.data.userId} trip=${numericTripId} ${lat},${lng}`,
       );
+      locationService
+        .upsertVehicleLocation(numericTripId, socket.data.userId, {
+          latitude: lat,
+          longitude: lng,
+        })
+        .catch((err) =>
+          console.log(
+            "[socket] location persist skipped:",
+            err instanceof Error ? err.message : err,
+          ),
+        );
       //? io.to (not socket.to) — the sender's own map needs its dot too
       io.to(tripRoom(numericTripId)).emit("location:update", {
         tripId: numericTripId,

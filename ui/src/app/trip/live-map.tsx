@@ -26,11 +26,21 @@ import {
 import AppHeader from "@/components/ui/AppHeader";
 
 //? Services
-import { getTripById } from "@/services/trips";
+import { getTripById, getTripVehicles } from "@/services/trips";
 import { geocodeAddress, getRoute } from "@/services/ola";
+import { socket, joinTrip } from "@/services/socket";
+import {
+  getLastTickAt,
+  onTrackingStateChange,
+  startTracking,
+  stopTracking,
+  type TrackingState,
+} from "@/services/locationTracker";
 
 //? Types
 import type { TripResponse } from "@/types/trip";
+import type { VehicleResponse } from "@/types/vehicles";
+import { useAuth } from "@/contexts/AuthContext";
 
 //? Live route view — draws the real road route between the trip's start
 //? and destination. Uses the trip's stored coordinates when present;
@@ -40,7 +50,11 @@ import type { TripResponse } from "@/types/trip";
 
 const DELHI_FALLBACK: [number, number] = [77.23, 28.61];
 
-const buildMapHtml = (center: [number, number], apiKey: string) => `
+const buildMapHtml = (
+  center: [number, number],
+  apiKey: string,
+  selfUserId: string,
+) => `
 <!DOCTYPE html>
 <html>
   <head>
@@ -71,6 +85,8 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
 
       var myMap = null;
       var routeCoords = [];
+      //? The viewer's own userId — their badge gets the "You" treatment
+      var SELF_USER_ID = ${JSON.stringify(selfUserId)};
 
       //? Frame the route; without one, fall back to the opening center
       function fitRoute() {
@@ -121,6 +137,111 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
         }
         return coords;
       }
+
+      //? Convoy member badges — one vehicle marker per user
+      var memberMarkers = {};
+      var pendingPositions = {}; //? updates that arrived before the map loaded
+      var DOT_COLORS = ["#fe6a34", "#16a34a", "#2563eb", "#9333ea", "#dc2626", "#0891b2"];
+      //? Inline SVG icons — icon-font ligatures never render in the WebView
+      var VEHICLE_SVG = {
+        car: '<path fill="#ffffff" stroke="none" d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/>',
+        motorcycle:
+          '<circle cx="5.5" cy="17" r="2.7"/><circle cx="18.5" cy="17" r="2.7"/>' +
+          '<path d="M5.5 17l3.5-5h4.5"/><path d="M13.5 12l2 5h3"/>' +
+          '<path d="M13 9.5l1.5-2.5h2.5"/><path d="M9 12l1.5-2.5"/>',
+        public_transport:
+          '<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 10h16"/>' +
+          '<circle cx="8" cy="19.5" r="1.5" fill="#ffffff" stroke="none"/>' +
+          '<circle cx="16" cy="19.5" r="1.5" fill="#ffffff" stroke="none"/>',
+        walk:
+          '<circle cx="13" cy="4.5" r="2" fill="#ffffff" stroke="none"/>' +
+          '<path d="M13 7.5l-.5 5"/><path d="M12.5 12.5l2.5 7"/>' +
+          '<path d="M12.5 12.5l-2 4-1 3.5"/><path d="M12.7 8.5l3.3 2.5"/>',
+        other:
+          '<circle cx="6" cy="12" r="1.6" fill="#ffffff" stroke="none"/>' +
+          '<circle cx="12" cy="12" r="1.6" fill="#ffffff" stroke="none"/>' +
+          '<circle cx="18" cy="12" r="1.6" fill="#ffffff" stroke="none"/>',
+      };
+      function badgeSvg(vehicleType, size) {
+        var inner = VEHICLE_SVG[vehicleType] || VEHICLE_SVG.other;
+        return (
+          '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+          inner +
+          "</svg>"
+        );
+      }
+
+      function upsertMemberMarker(userId, lat, lng, name, vehicleType) {
+        var id = "u" + userId;
+        var isSelf = String(userId) === SELF_USER_ID;
+        if (!myMap) {
+          //? Map not ready yet — remember the latest position, draw on load
+          pendingPositions[id] = { userId: userId, lat: lat, lng: lng, name: name, vehicleType: vehicleType };
+          return;
+        }
+        var existing = memberMarkers[id];
+        if (existing) {
+          existing.marker.setLngLat([lng, lat]);
+          if (name && existing.name !== name) {
+            existing.name = name;
+            existing.label.textContent = name;
+          }
+          if (vehicleType && existing.vehicleType !== vehicleType) {
+            existing.vehicleType = vehicleType;
+            existing.icon.innerHTML = badgeSvg(vehicleType, isSelf ? 22 : 17);
+          }
+          return;
+        }
+        var circleSize = isSelf ? 34 : 17;
+        var iconSize = isSelf ? 22 : 17;
+        var color = isSelf ? "#c2410c" : DOT_COLORS[userId % DOT_COLORS.length];
+        var pillColor = isSelf ? "#fe6a34" : "#0F2942";
+        var pillText = isSelf ? "You" : (name || "User " + userId);
+
+        var wrap = document.createElement("div");
+        wrap.style.cssText =
+          "display:flex;flex-direction:column;align-items:center;gap:3px;" +
+          "z-index:" + (isSelf ? "1000" : "1") + ";";
+
+        var pill = document.createElement("div");
+        pill.style.cssText =
+          "background:" + pillColor + ";color:#ffffff;padding:3px 10px;" +
+          "border-radius:999px;font:700 10px 'Plus Jakarta Sans',sans-serif;" +
+          "white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.35);";
+        pill.textContent = pillText;
+
+        var circle = document.createElement("div");
+        circle.style.cssText =
+          "width:" + circleSize + "px;height:" + circleSize + "px;border-radius:50%;" +
+          "background:" + color + ";" +
+          "box-shadow:0 2px 6px rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;";
+        circle.innerHTML = badgeSvg(vehicleType, iconSize);
+
+        wrap.appendChild(pill);
+        wrap.appendChild(circle);
+        memberMarkers[id] = {
+          marker: new OlaMaps.Marker({ element: wrap, anchor: "bottom" })
+            .setLngLat([lng, lat])
+            .addTo(myMap),
+          label: pill,
+          icon: circle,
+          name: name,
+          vehicleType: vehicleType,
+        };
+      }
+
+      //? Draw anything that arrived while the map was still loading
+      function flushPendingMarkers() {
+        Object.keys(pendingPositions).forEach(function (id) {
+          var p = pendingPositions[id];
+          upsertMemberMarker(p.userId, p.lat, p.lng, p.name, p.vehicleType);
+        });
+        pendingPositions = {};
+      }
+
+      window.updateConvoyMarker = function (userId, lat, lng, name, vehicleType) {
+        upsertMemberMarker(userId, lat, lng, name, vehicleType);
+      };
 
       function drawRouteNow(encoded) {
         routeCoords = decodePolyline(encoded);
@@ -184,15 +305,12 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
         );
       }
       function addEndpointMarkers() {
-        endpointMarkers.push(
-          makeEndpoint(routeCoords[0], "#16a34a", "START"),
-        );
-        endpointMarkers.push(
-          makeEndpoint(
-            routeCoords[routeCoords.length - 1],
-            "#fe6a34",
-            "END",
-          ),
+        //? makeEndpoint pushes its markers itself — call, don't push its return
+        makeEndpoint(routeCoords[0], "#16a34a", "START");
+        makeEndpoint(
+          routeCoords[routeCoords.length - 1],
+          "#fe6a34",
+          "END",
         );
       }
       window.drawRoute = drawRouteNow;
@@ -213,6 +331,7 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
             center: [${center[0]}, ${center[1]}],
             zoom: 13,
           });
+          flushPendingMarkers(); //? draw updates that arrived during load
           if (myMap.loaded()) {
             post("ready", "map loaded");
           } else {
@@ -229,6 +348,7 @@ const buildMapHtml = (center: [number, number], apiKey: string) => `
 
 export default function LiveMapScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
+  const { user } = useAuth();
   const webViewRef = useRef<ComponentRef<typeof WebView>>(null);
   const [mapReady, setMapReady] = useState(0);
   const [trip, setTrip] = useState<TripResponse | null>(null);
@@ -241,6 +361,26 @@ export default function LiveMapScreen() {
     durationSeconds: number | null;
   } | null>(null);
   const [routeFailed, setRouteFailed] = useState(false);
+  const [trackingState, setTrackingState] = useState<TrackingState>("idle");
+  const [socketLive, setSocketLive] = useState(socket.connected);
+  const [receiving, setReceiving] = useState(false);
+  const [joinDenied, setJoinDenied] = useState(false);
+  const [gpsAge, setGpsAge] = useState<number | null>(null);
+  const [members, setMembers] = useState<VehicleResponse[]>([]);
+  const membersRef = useRef<VehicleResponse[]>([]);
+
+  //? Keep the GPS-fix age on screen — one screenshot then diagnoses the
+  //? whole pipeline (emitter → socket → server → echo)
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const last = getLastTickAt();
+      setGpsAge(last === null ? null : Math.round((Date.now() - last) / 1000));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  //? Live status line — makes "is my position being shared?" visible on screen
+  useEffect(() => onTrackingStateChange(setTrackingState), []);
 
   function formatDuration(seconds: number): string {
     const mins = Math.max(1, Math.round(seconds / 60));
@@ -254,7 +394,20 @@ export default function LiveMapScreen() {
     if (!tripId) return;
     (async () => {
       try {
-        setTrip(await getTripById(tripId));
+        const [tripData, roster] = await Promise.all([
+          getTripById(tripId),
+          getTripVehicles(tripId),
+        ]);
+        setTrip(tripData);
+        setMembers(roster);
+        membersRef.current = roster;
+        //? The emitter must not depend on the lobby — a reload straight into
+        //? this screen still has to broadcast position for dots to move
+        if (tripData.status === "active") {
+          startTracking(tripId);
+        } else {
+          stopTracking();
+        }
       } catch (error) {
         console.log(
           "TRIP FETCH FAILED:",
@@ -357,8 +510,60 @@ export default function LiveMapScreen() {
     );
   }, [mapReady, polyline]);
 
+  //? Convoy positions -> member badges drawn inside the WebView
+  useEffect(() => {
+    if (!tripId) return;
+    const numericTripId = Number(tripId);
+    const handleLocationUpdate = (data: {
+      tripId?: number;
+      userId: number;
+      lat: number;
+      lng: number;
+    }) => {
+      setReceiving(true);
+      console.log(
+        "[LIVE MAP] location:update received user=" +
+          data.userId +
+          " " +
+          data.lat +
+          "," +
+          data.lng,
+      );
+      if (numericTripId && data.tripId && data.tripId !== numericTripId) {
+        return;
+      }
+      const member = membersRef.current.find(
+        (m) => m.driverId === data.userId,
+      );
+      webViewRef.current?.injectJavaScript(
+        `window.updateConvoyMarker(${data.userId}, ${data.lat}, ${data.lng}, ${JSON.stringify(member?.username || "")}, ${JSON.stringify(member?.type || "car")}); true;`,
+      );
+    };
+    const handleConnect = () => setSocketLive(true);
+    const handleDisconnect = () => setSocketLive(false);
+    const handleTripError = () => {
+      console.log("[LIVE MAP] trip:join rejected by server");
+      setJoinDenied(true);
+    };
+    //? Join the trip room here too — this screen must receive updates even
+    //? when opened directly (reload/deep-link) without visiting the lobby
+    setJoinDenied(false);
+    joinTrip(tripId);
+    socket.on("location:update", handleLocationUpdate);
+    socket.on("connect", handleConnect);
+    socket.on("disconnect", handleDisconnect);
+    socket.on("trip:error", handleTripError);
+    return () => {
+      socket.off("location:update", handleLocationUpdate);
+      socket.off("connect", handleConnect);
+      socket.off("disconnect", handleDisconnect);
+      socket.off("trip:error", handleTripError);
+    };
+  }, [tripId]);
+
   const handlePageMessage = (event: { nativeEvent: { data: string } }) => {
     try {
+      console.log("[WEBVIEW]", event.nativeEvent.data);
       const data = JSON.parse(event.nativeEvent.data);
       if (data.type === "ready") {
         setMapReady((n) => n + 1);
@@ -446,6 +651,7 @@ export default function LiveMapScreen() {
                 html: buildMapHtml(
                   initialCenter,
                   process.env.EXPO_PUBLIC_OLA_MAPS_KEY ?? "",
+                  String(user?.userId ?? ""),
                 ),
               }}
               style={styles.mapWeb}
@@ -467,6 +673,37 @@ export default function LiveMapScreen() {
             </Text>
           </View>
         )}
+
+        <View style={styles.trackingRow}>
+          <Feather
+            name="radio"
+            size={14}
+            color={
+              trackingState === "sharing" && !socketLive
+                ? colors.secondary
+                : trackingState === "sharing" && receiving
+                  ? colors.tertiary
+                  : colors.neutral.body
+            }
+          />
+          <Text style={styles.trackingText}>
+            {trackingState === "sharing"
+              ? !socketLive
+                ? "Sharing live location — server connection offline"
+                : joinDenied
+                  ? "Convoy room denied by server — reopen this screen"
+                  : receiving
+                    ? `Sharing your live location with the convoy · GPS ${gpsAge ?? "—"}s ago`
+                    : `Connected — waiting for updates · GPS ${gpsAge ?? "none"}${gpsAge !== null ? "s ago" : ""}`
+              : trackingState === "denied"
+                ? "Location permission is off — enable it in Settings to share"
+                : trackingState === "starting"
+                  ? "Connecting to GPS…"
+                  : trackingState === "error"
+                    ? "Tracking unavailable — reopen this screen to retry"
+                    : "Tracking idle — open the trip lobby to start sharing"}
+          </Text>
+        </View>
 
         <Pressable style={styles.recenterButton} onPress={handleRecenter}>
           <Feather name="crosshair" size={16} color={colors.primary} />
@@ -608,6 +845,19 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: typography.size.xs,
     color: colors.secondary,
+  },
+  trackingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    backgroundColor: colors.tertiaryLight,
+    borderRadius: borderRadius.md,
+    padding: spacing.sm,
+  },
+  trackingText: {
+    flex: 1,
+    fontSize: typography.size.xs,
+    color: colors.neutral.body,
   },
   recenterButton: {
     flexDirection: "row",
