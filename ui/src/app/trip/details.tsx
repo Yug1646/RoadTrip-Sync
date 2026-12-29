@@ -15,7 +15,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import * as Clipboard from "expo-clipboard";
-import * as Location from "expo-location";
 
 //? Components & Styles
 import AppHeader from "@/components/ui/AppHeader";
@@ -37,7 +36,13 @@ import {
 } from "@/services/trips";
 import { useAuth } from "@/contexts/AuthContext";
 import { leaveTrip } from "@/services/vehicles";
-import { socket } from "@/services/socket";
+import {
+  onTrackingStateChange,
+  startTracking,
+  stopTracking,
+  type TrackingState,
+} from "@/services/locationTracker";
+import { socket, joinTrip } from "@/services/socket";
 
 //? Types
 import type { TripResponse } from "@/types/trip";
@@ -54,9 +59,7 @@ export default function DetailsScreen() {
   const [notice, setNotice] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [codeCopied, setCodeCopied] = useState(false);
-  const [gpsState, setGpsState] = useState<"idle" | "sharing" | "denied">(
-    "idle",
-  );
+  const [trackingState, setTrackingState] = useState<TrackingState>("idle");
   const { user } = useAuth();
   const router = useRouter();
 
@@ -144,47 +147,15 @@ export default function DetailsScreen() {
     ]);
   };
 
-  //? GPS — share position with the convoy while the trip is active
+  //? App-level tracking — shares position on any screen while the trip
+  //? is active (the emitter no longer depends on the lobby being open)
   useEffect(() => {
-    if (trip?.status !== "active" || !isMember || !tripId) {
-      setGpsState("idle");
-      return;
+    if (trip?.status === "active" && isMember && tripId) {
+      startTracking(tripId);
+    } else {
+      stopTracking();
     }
-    let watcher: Location.LocationSubscription | null = null;
-    let cancelled = false;
-
-    (async () => {
-      const { status } = await Location.requestForegroundPermissionsAsync();
-      if (cancelled) return;
-      if (status !== "granted") {
-        setGpsState("denied");
-        return;
-      }
-      watcher = await Location.watchPositionAsync(
-        {
-          accuracy: Location.Accuracy.High,
-          timeInterval: 4000,
-          distanceInterval: 10,
-        },
-        (position) => {
-          socket.emit("location:update", {
-            tripId,
-            lat: position.coords.latitude,
-            lng: position.coords.longitude,
-          });
-        },
-      );
-      if (cancelled) {
-        watcher.remove();
-        return;
-      }
-      setGpsState("sharing");
-    })();
-
-    return () => {
-      cancelled = true;
-      watcher?.remove();
-    };
+    return onTrackingStateChange(setTrackingState);
   }, [trip?.status, isMember, tripId]);
 
   const performDeleteTrip = async () => {
@@ -229,7 +200,7 @@ export default function DetailsScreen() {
     };
     const joinRoom = () => {
       console.log("Attempting to join trip:", tripId);
-      socket.emit("trip:join", { tripId });
+      joinTrip(tripId);
     };
     const loadLobby = () => {
       Promise.all([
@@ -391,9 +362,9 @@ export default function DetailsScreen() {
         <View style={styles.telemetryBanner}>
           <Feather name="radio" size={14} color={colors.tertiary} />
           <Text style={styles.telemetryText}>
-            {trip?.status === "active" && gpsState === "sharing"
+            {trip?.status === "active" && trackingState === "sharing"
               ? "Live location sharing is on — the convoy sees your position."
-              : trip?.status === "active" && gpsState === "denied"
+              : trip?.status === "active" && trackingState === "denied"
                 ? "Location permission is off — enable it to share live tracking."
                 : "Live tracking comes online once the trip starts."}
           </Text>
