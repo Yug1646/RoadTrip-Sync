@@ -1,6 +1,3 @@
-//? App-level GPS tracker — shares the driver's position while a trip
-//? is active, on any screen. Module-level singleton: survives
-//? navigation (same pattern as the socket service).
 import * as Location from "expo-location";
 import { socket } from "./socket";
 
@@ -90,8 +87,8 @@ export async function startTracking(tripId: string): Promise<void> {
     watcher = await Location.watchPositionAsync(
       {
         accuracy: Location.Accuracy.High,
-        timeInterval: 4000, // Android only — iOS uses distanceInterval
-        distanceInterval: 10,
+        timeInterval: 3000, // Android time floor between fixes
+        distanceInterval: 5, // meters — ~4s between fixes at walking pace
       },
       (position) => {
         lastTickAt = Date.now();

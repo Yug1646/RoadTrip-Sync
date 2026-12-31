@@ -6,6 +6,19 @@ import { toUserProfileResponse, toUserResponse } from "../../dto/user.dto.js";
 import type { UpdateProfileInput } from "./user.schema.js";
 import { findUserById } from "./user.queries.js";
 
+//? Save this device's Expo push token (arrival alerts reach the user here)
+export const savePushToken = async (userId: number, token: string) => {
+  const [updated] = await db
+    .update(users)
+    .set({ pushToken: token, updatedAt: new Date() })
+    .where(eq(users.id, userId))
+    .returning();
+  if (!updated) {
+    throw new AppError(404, "User not found");
+  }
+  return updated.pushToken;
+};
+
 //? Get user details by id
 export const getUserDetailsById = async (userId: number) => {
   const user = await findUserById(userId);

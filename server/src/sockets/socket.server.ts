@@ -1,10 +1,32 @@
 import * as tripService from "../modules/trips/trip.service.js";
 import * as locationService from "../modules/locations/location.service.js";
+import * as notifications from "../modules/notifications/notifications.service.js";
 import { Server } from "socket.io";
 import { verifyToken } from "../utils/jwt.js";
 import type { Server as HttpServer } from "node:http";
 
 let io: Server;
+
+//? Arrival geofence: announce each member once per trip while it's active.
+//? In-memory — a server restart may re-announce one arrival at most.
+const announcedArrivals = new Set<string>();
+const ARRIVAL_RADIUS_M = 200;
+
+//? Great-circle distance in meters
+function haversineMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 6371000 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 //? Room names are plain strings: joining and broadcasting must use the exact same one
 const tripRoom = (tripId: number) => `trip:${tripId}`;
@@ -61,8 +83,9 @@ export function initSocketServer(httpServer: HttpServer) {
 
     socket.on("location:update", async ({ tripId, lat, lng }) => {
       const numericTripId = Number(tripId);
+      let trip;
       try {
-        await tripService.getTripById(numericTripId, socket.data.userId);
+        trip = await tripService.getTripById(numericTripId, socket.data.userId);
       } catch {
         return;
       }
@@ -87,6 +110,51 @@ export function initSocketServer(httpServer: HttpServer) {
         lat,
         lng,
       });
+      //? Arrival geofence — destination circle. The rider's app must be
+      //? open (foreground tracking); other members get the alert even if
+      //? their app is closed, via push.
+      if (
+        trip.status === "active" &&
+        trip.endLat != null &&
+        trip.endLng != null &&
+        haversineMeters(lat, lng, trip.endLat, trip.endLng) <= ARRIVAL_RADIUS_M
+      ) {
+        const key = `${numericTripId}:${socket.data.userId}`;
+        if (!announcedArrivals.has(key)) {
+          announcedArrivals.add(key);
+          try {
+            const arriverName = await notifications.getUsernameById(
+              socket.data.userId,
+            );
+            io.to(tripRoom(numericTripId)).emit("trip:arrival", {
+              tripId: numericTripId,
+              userId: socket.data.userId,
+              username: arriverName,
+            });
+            notifications
+              .notifyTripArrival(
+                numericTripId,
+                trip.name,
+                socket.data.userId,
+                arriverName,
+              )
+              .catch((err) =>
+                console.log(
+                  "[socket] arrival push failed:",
+                  err instanceof Error ? err.message : err,
+                ),
+              );
+            console.log(
+              `[socket] ARRIVAL user=${socket.data.userId} trip=${numericTripId}`,
+            );
+          } catch (err) {
+            console.log(
+              "[socket] arrival announce failed:",
+              err instanceof Error ? err.message : err,
+            );
+          }
+        }
+      }
     });
   });
 }

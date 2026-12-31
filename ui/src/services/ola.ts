@@ -2,6 +2,11 @@
 const OLA_BASE = "https://api.olamaps.io";
 const API_KEY = process.env.EXPO_PUBLIC_OLA_MAPS_KEY ?? "";
 
+export type DistanceMatrixElement = {
+  distance: number | { value?: number } | null;
+  duration: number | { value?: number } | null;
+};
+
 export type PlaceSuggestion = {
   placeId: string;
   description: string;
@@ -139,4 +144,19 @@ export async function getRoute(
     distanceMeters: typeof leg?.distance === "number" ? leg.distance : null,
     durationSeconds: typeof leg?.duration === "number" ? leg.duration : null,
   };
+}
+
+//? Travel time + distance from many origins to one destination
+//? (Distance Matrix API — powers per-member ETAs on the Live Map)
+export async function getDistanceMatrix(
+  origins: string, //? "lat,lng|lat,lng|..."
+  destination: string, //? "lat,lng"
+): Promise<{ rows: Array<{ elements: DistanceMatrixElement[] }> } | null> {
+  if (!API_KEY || !origins || !destination) return null;
+  const res = await fetch(
+    `${OLA_BASE}/routing/v1/distanceMatrix?origins=${encodeURIComponent(origins)}&destinations=${encodeURIComponent(destination)}&mode=driving&api_key=${API_KEY}`,
+  );
+  if (!res.ok) return null;
+  const data = await res.json();
+  return Array.isArray(data.rows) ? data : null;
 }

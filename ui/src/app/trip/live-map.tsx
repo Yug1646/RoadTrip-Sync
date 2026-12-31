@@ -1,7 +1,10 @@
 //? React & React Native
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useEffect, useRef, useState, type ComponentRef, type ComponentProps } from "react";
 import {
   ActivityIndicator,
+  Alert,
+  Animated,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,8 +14,9 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 //? Expo
-import { useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
+import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as Location from "expo-location";
 import WebView from "react-native-webview";
 
@@ -26,8 +30,9 @@ import {
 import AppHeader from "@/components/ui/AppHeader";
 
 //? Services
-import { getTripById, getTripVehicles } from "@/services/trips";
-import { geocodeAddress, getRoute } from "@/services/ola";
+import { getTripById, getTripVehicles, updateTrip } from "@/services/trips";
+import { getTripLocations } from "@/services/locations";
+import { geocodeAddress, getRoute, getDistanceMatrix } from "@/services/ola";
 import { socket, joinTrip } from "@/services/socket";
 import {
   getLastTickAt,
@@ -49,6 +54,39 @@ import { useAuth } from "@/contexts/AuthContext";
 //? the route on every ready signal, so WebView reloads self-heal.
 
 const DELHI_FALLBACK: [number, number] = [77.23, 28.61];
+
+//? Badge palette — shared by the WebView script and the Travel Group list
+const MEMBER_COLORS = [
+  "#fe6a34",
+  "#16a34a",
+  "#2563eb",
+  "#9333ea",
+  "#dc2626",
+  "#0891b2",
+];
+const LIVE_WINDOW = 30_000; //? a member counts as live for 30s after a fix
+
+const TYPE_ICONS: Record<
+  string,
+  ComponentProps<typeof MaterialCommunityIcons>["name"]
+> = {
+  car: "car",
+  motorcycle: "motorbike",
+  public_transport: "bus",
+  walk: "walk",
+  other: "dots-horizontal",
+};
+
+function formatAge(ms: number): string {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s}s ago`;
+  return `${Math.round(s / 60)}m ago`;
+}
+
+function initialsOf(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  return parts.slice(0, 2).map((p) => p[0]?.toUpperCase()).join("") || "?";
+}
 
 const buildMapHtml = (
   center: [number, number],
@@ -171,6 +209,52 @@ const buildMapHtml = (
         );
       }
 
+      //? Marker glide state — one rAF loop per moving marker
+      var glideFrames = {};
+
+      //? Move a badge smoothly from its current position to (lat, lng).
+      //? Guards: stationary re-send → skip; teleport-scale jump → snap;
+      //? a fix arriving mid-glide starts from the interpolated position
+      function glideTo(id, marker, lat, lng) {
+        var entry = memberMarkers[id];
+        if (!entry) return;
+        var from = entry.current;
+        if (!from) {
+          marker.setLngLat([lng, lat]);
+          entry.current = [lng, lat];
+          return;
+        }
+        var dLat = lat - from[1];
+        var dLng = lng - from[0];
+        var mLat = dLat * 111320;
+        var mLng = dLng * 111320 * Math.cos((from[1] * Math.PI) / 180);
+        var distM = Math.sqrt(mLat * mLat + mLng * mLng);
+        if (distM < 1 || distM > 250) {
+          if (glideFrames[id]) cancelAnimationFrame(glideFrames[id]);
+          delete glideFrames[id];
+          marker.setLngLat([lng, lat]);
+          entry.current = [lng, lat];
+          return;
+        }
+        if (glideFrames[id]) cancelAnimationFrame(glideFrames[id]);
+        var duration = 2900; //? just under the fix cadence — nearly always moving
+        var start = null;
+        function step(ts) {
+          if (start === null) start = ts;
+          var t = Math.min(1, (ts - start) / duration);
+          var curLng = from[0] + dLng * t;
+          var curLat = from[1] + dLat * t;
+          marker.setLngLat([curLng, curLat]);
+          entry.current = [curLng, curLat];
+          if (t < 1) {
+            glideFrames[id] = requestAnimationFrame(step);
+          } else {
+            delete glideFrames[id];
+          }
+        }
+        glideFrames[id] = requestAnimationFrame(step);
+      }
+
       function upsertMemberMarker(userId, lat, lng, name, vehicleType) {
         var id = "u" + userId;
         var isSelf = String(userId) === SELF_USER_ID;
@@ -181,10 +265,13 @@ const buildMapHtml = (
         }
         var existing = memberMarkers[id];
         if (existing) {
-          existing.marker.setLngLat([lng, lat]);
+          glideTo(id, existing.marker, lat, lng);
           if (name && existing.name !== name) {
             existing.name = name;
-            existing.label.textContent = name;
+            existing.displayName = isSelf ? "You" : name;
+            existing.label.textContent = existing.etaText
+              ? existing.displayName + " · " + existing.etaText
+              : existing.displayName;
           }
           if (vehicleType && existing.vehicleType !== vehicleType) {
             existing.vehicleType = vehicleType;
@@ -226,9 +313,19 @@ const buildMapHtml = (
           label: pill,
           icon: circle,
           name: name,
+          displayName: pillText,
           vehicleType: vehicleType,
+          current: [lng, lat],
         };
       }
+
+      //? Put a live ETA onto a badge label — reads "You · ETA 12 min"
+      window.updateMemberEta = function (userId, etaText) {
+        var e = memberMarkers["u" + userId];
+        if (!e) return;
+        e.etaText = etaText;
+        e.label.textContent = e.displayName + " · " + etaText;
+      };
 
       //? Draw anything that arrived while the map was still loading
       function flushPendingMarkers() {
@@ -349,6 +446,7 @@ const buildMapHtml = (
 export default function LiveMapScreen() {
   const { tripId } = useLocalSearchParams<{ tripId?: string }>();
   const { user } = useAuth();
+  const router = useRouter();
   const webViewRef = useRef<ComponentRef<typeof WebView>>(null);
   const [mapReady, setMapReady] = useState(0);
   const [trip, setTrip] = useState<TripResponse | null>(null);
@@ -365,19 +463,101 @@ export default function LiveMapScreen() {
   const [socketLive, setSocketLive] = useState(socket.connected);
   const [receiving, setReceiving] = useState(false);
   const [joinDenied, setJoinDenied] = useState(false);
-  const [gpsAge, setGpsAge] = useState<number | null>(null);
+  const [lastSeen, setLastSeen] = useState<Record<number, number>>({});
+  const [completing, setCompleting] = useState(false);
   const [members, setMembers] = useState<VehicleResponse[]>([]);
   const membersRef = useRef<VehicleResponse[]>([]);
+  //? Latest position per member (socket events + persisted seed) — read by
+  //? the Distance Matrix refresh, never rendered directly
+  const positionsRef = useRef<Record<number, { lat: number; lng: number }>>({});
+  const [etas, setEtas] = useState<
+    Record<number, { mins: number; km: number | null }>
+  >({});
 
-  //? Keep the GPS-fix age on screen — one screenshot then diagnoses the
-  //? whole pipeline (emitter → socket → server → echo)
+  //? One shared clock — keeps GPS age and member "last seen" fresh on screen
+  const [clock, setClock] = useState(() => Date.now());
   useEffect(() => {
-    const timer = setInterval(() => {
-      const last = getLastTickAt();
-      setGpsAge(last === null ? null : Math.round((Date.now() - last) / 1000));
-    }, 1000);
+    const timer = setInterval(() => setClock(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const lastTick = getLastTickAt();
+  const gpsAge =
+    lastTick === null
+      ? null
+      : Math.max(0, Math.round((clock - lastTick) / 1000));
+
+  //? Roster order: self first, then alphabetical — shared by the group
+  //? list and the map's ETA strip
+  const orderedMembers = [...members].sort((a, b) => {
+    const aSelf = String(a.driverId) === String(user?.userId) ? 0 : 1;
+    const bSelf = String(b.driverId) === String(user?.userId) ? 0 : 1;
+    return aSelf - bSelf || a.username.localeCompare(b.username);
+  });
+  const liveCount = members.filter(
+    (m) =>
+      lastSeen[m.driverId] !== undefined &&
+      clock - lastSeen[m.driverId] < LIVE_WINDOW,
+  ).length;
+
+  //? Travel Group drawer — collapsed shows the title row; expanded reveals
+  //? the roster. The map stays full-height behind it either way.
+  const sheetAnim = useRef(new Animated.Value(0)).current;
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const toggleSheet = () => {
+    setSheetOpen((open) => {
+      Animated.timing(sheetAnim, {
+        toValue: open ? 0 : 1,
+        duration: 250,
+        useNativeDriver: false,
+      }).start();
+      return !open;
+    });
+  };
+  const sheetHeight = sheetAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [78, 300],
+  });
+  const chevronRotate = sheetAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: ["0deg", "180deg"],
+  });
+
+  //? Per-member ETA to the destination (Distance Matrix API) — refreshed
+  //? once a minute while this screen is open on an active trip
+  useEffect(() => {
+    if (!tripId || trip?.status !== "active") return;
+    const endLat = trip.endLat;
+    const endLng = trip.endLng;
+    if (endLat == null || endLng == null) return;
+    const fetchEtas = async () => {
+      const entries = Object.entries(positionsRef.current);
+      if (entries.length === 0) return;
+      const origins = entries.map(([, p]) => `${p.lat},${p.lng}`).join("|");
+      const res = await getDistanceMatrix(origins, `${endLat},${endLng}`);
+      if (!res) return;
+      const out: Record<number, { mins: number; km: number | null }> = {};
+      entries.forEach(([idStr], i) => {
+        const el = res.rows?.[0]?.elements?.[i];
+        if (!el) return;
+        const dur =
+          typeof el.duration === "number" ? el.duration : el.duration?.value;
+        const dist =
+          typeof el.distance === "number" ? el.distance : el.distance?.value;
+        if (typeof dur !== "number" || Number.isNaN(dur)) return;
+        out[Number(idStr)] = {
+          mins: Math.max(1, Math.round(dur / 60)),
+          km:
+            typeof dist === "number" && Number.isFinite(dist)
+              ? Math.round(dist / 100) / 10
+              : null,
+        };
+      });
+      setEtas(out);
+    };
+    void fetchEtas();
+    const timer = setInterval(fetchEtas, 60_000);
+    return () => clearInterval(timer);
+  }, [tripId, trip?.status, trip?.endLat, trip?.endLng]);
 
   //? Live status line — makes "is my position being shared?" visible on screen
   useEffect(() => onTrackingStateChange(setTrackingState), []);
@@ -521,6 +701,8 @@ export default function LiveMapScreen() {
       lng: number;
     }) => {
       setReceiving(true);
+      setLastSeen((prev) => ({ ...prev, [data.userId]: Date.now() }));
+      positionsRef.current[data.userId] = { lat: data.lat, lng: data.lng };
       console.log(
         "[LIVE MAP] location:update received user=" +
           data.userId +
@@ -561,6 +743,48 @@ export default function LiveMapScreen() {
     };
   }, [tripId]);
 
+  //? Seed the map with last known positions (persistence layer) every time
+  //? the page loads — badges appear instantly instead of waiting for the
+  //? next update; re-runs on webview reload and once the roster is known
+  useEffect(() => {
+    if (!tripId || !mapReady) return;
+    (async () => {
+      try {
+        const locs = await getTripLocations(tripId);
+        locs.forEach((l) => {
+          if (l.latitude == null || l.longitude == null) return;
+          setLastSeen((prev) => ({
+            ...prev,
+            [l.driverId]: new Date(l.updatedAt).getTime(),
+          }));
+          positionsRef.current[l.driverId] = {
+            lat: l.latitude,
+            lng: l.longitude,
+          };
+          const member = membersRef.current.find(
+            (m) => m.driverId === l.driverId,
+          );
+          webViewRef.current?.injectJavaScript(
+            `window.updateConvoyMarker(${l.driverId}, ${l.latitude}, ${l.longitude}, ${JSON.stringify(member?.username || "")}, ${JSON.stringify(l.type || member?.type || "car")}); true;`,
+          );
+        });
+      } catch {
+        //? No persisted positions yet — badges arrive with the first update
+      }
+    })();
+  }, [mapReady, tripId, members]);
+
+  //? Push ETAs onto the map badges — labels read "You · ETA 12 min"
+  useEffect(() => {
+    members.forEach((m) => {
+      const eta = etas[m.driverId];
+      if (!eta) return;
+      webViewRef.current?.injectJavaScript(
+        `window.updateMemberEta(${m.driverId}, ${JSON.stringify(`ETA ${eta.mins} min`)}); true;`,
+      );
+    });
+  }, [etas, members]);
+
   const handlePageMessage = (event: { nativeEvent: { data: string } }) => {
     try {
       console.log("[WEBVIEW]", event.nativeEvent.data);
@@ -576,6 +800,40 @@ export default function LiveMapScreen() {
 
   const handleRecenter = () => {
     webViewRef.current?.injectJavaScript("window.fitRoute(); true;");
+  };
+
+  //? Complete Trip — any member may complete an active trip; the state
+  //? machine lives server-side. Stops sharing and returns to the lobby
+  const performCompleteTrip = async () => {
+    if (!tripId) return;
+    setCompleting(true);
+    try {
+      await updateTrip(tripId, { status: "completed" });
+      stopTracking(); // trip over — position sharing stops immediately
+      router.back(); // lobby refetches on focus and shows COMPLETED
+    } catch (error) {
+      console.log(
+        "COMPLETE FAILED:",
+        error instanceof Error ? error.message : error,
+      );
+      setCompleting(false);
+    }
+  };
+
+  //? Completion is irreversible — confirm on every platform
+  const handleCompleteTrip = () => {
+    const message =
+      "Mark this trip as completed for all members? This cannot be undone.";
+    if (Platform.OS === "web") {
+      if (window.confirm(message)) {
+        performCompleteTrip();
+      }
+      return;
+    }
+    Alert.alert("Complete Trip", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Complete", style: "destructive", onPress: performCompleteTrip },
+    ]);
   };
 
   return (
@@ -643,7 +901,7 @@ export default function LiveMapScreen() {
           </View>
         )}
 
-        <View style={styles.mapCard}>
+        <View style={styles.mapArea}>
           {initialCenter ? (
             <WebView
               ref={webViewRef}
@@ -663,17 +921,138 @@ export default function LiveMapScreen() {
               <Text style={styles.locatingText}>Finding your location…</Text>
             </View>
           )}
+
+          {/*? ETA chips — pinned above the drawer, always glanceable */}
+          {trip?.status === "active" && (
+            <View
+              style={[styles.etaOverlay, styles.etaOverlayPos]}
+              pointerEvents="none"
+            >
+              {orderedMembers.map((m) => {
+                const eta = etas[m.driverId];
+                if (!eta) return null;
+                const isSelf = String(m.driverId) === String(user?.userId);
+                return (
+                  <View key={m.driverId} style={styles.etaChip}>
+                    <View
+                      style={[
+                        styles.etaChipDot,
+                        {
+                          backgroundColor:
+                            MEMBER_COLORS[m.driverId % MEMBER_COLORS.length],
+                        },
+                      ]}
+                    />
+                    <Text style={styles.etaChipText}>
+                      {isSelf ? "You" : m.username || `User ${m.driverId}`}{" "}
+                      {eta.mins} min
+                    </Text>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+
+          {/*? Floating re-center — always reachable */}
+          <Pressable style={styles.recenterFab} onPress={handleRecenter}>
+            <Feather name="crosshair" size={18} color={colors.primary} />
+          </Pressable>
+
+          {/*? Travel Group drawer — pull up for the roster; the map stays visible */}
+          <Animated.View style={[styles.sheet, { height: sheetHeight }]}>
+            <Pressable style={styles.sheetGrab} onPress={toggleSheet}>
+              <View style={styles.sheetHandle} />
+            </Pressable>
+            <Pressable style={styles.sheetTitleRow} onPress={toggleSheet}>
+              <View style={styles.sheetTitles}>
+                <Text style={styles.groupTitle}>Travel Group</Text>
+                <Text style={styles.groupSubtitle}>
+                  {liveCount} of {members.length} sharing live
+                </Text>
+              </View>
+              <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
+                <Feather
+                  name="chevron-up"
+                  size={18}
+                  color={colors.neutral.body}
+                />
+              </Animated.View>
+            </Pressable>
+            {sheetOpen && (
+              <View style={styles.sheetContent}>
+                {members.length === 0 && (
+                  <Text style={styles.groupEmpty}>
+                    Vehicles added in the lobby will appear here.
+                  </Text>
+                )}
+                <ScrollView
+                  style={styles.sheetRows}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {orderedMembers.map((m) => {
+                    const seen = lastSeen[m.driverId];
+                    const isLive =
+                      seen !== undefined && clock - seen < LIVE_WINDOW;
+                    const isSelf =
+                      String(m.driverId) === String(user?.userId);
+                    const eta = etas[m.driverId];
+                    return (
+                      <View key={m.driverId} style={styles.memberRow}>
+                        <View
+                          style={[
+                            styles.memberAvatar,
+                            {
+                              backgroundColor:
+                                MEMBER_COLORS[
+                                  m.driverId % MEMBER_COLORS.length
+                                ],
+                            },
+                          ]}
+                        >
+                          <Text style={styles.memberAvatarText}>
+                            {initialsOf(m.username || `User ${m.driverId}`)}
+                          </Text>
+                        </View>
+                        <View style={styles.memberInfo}>
+                          <View style={styles.memberNameRow}>
+                            <Text style={styles.memberName}>
+                              {isSelf
+                                ? "You"
+                                : m.username || `User ${m.driverId}`}
+                            </Text>
+                            <MaterialCommunityIcons
+                              name={TYPE_ICONS[m.type] ?? "car"}
+                              size={13}
+                              color={colors.neutral.body}
+                            />
+                          </View>
+                          <Text style={styles.memberStatus}>
+                            {isLive
+                              ? eta
+                                ? `ETA ${eta.mins} min`
+                                : "ETA …"
+                              : seen
+                                ? `Last seen ${formatAge(clock - seen)}`
+                                : "Not sharing yet"}
+                          </Text>
+                        </View>
+                        {isLive ? (
+                          <View style={styles.livePill}>
+                            <Text style={styles.livePillText}>LIVE</Text>
+                          </View>
+                        ) : (
+                          <Text style={styles.offlineText}>OFFLINE</Text>
+                        )}
+                      </View>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            )}
+          </Animated.View>
         </View>
 
-        {routeFailed && (
-          <View style={styles.routeErrorBanner}>
-            <Feather name="alert-triangle" size={14} color={colors.secondary} />
-            <Text style={styles.routeErrorText}>
-              Route could not be drawn for this trip.
-            </Text>
-          </View>
-        )}
-
+        {/*? Tracking status — its own slot between the route card and the map */}
         <View style={styles.trackingRow}>
           <Feather
             name="radio"
@@ -705,10 +1084,31 @@ export default function LiveMapScreen() {
           </Text>
         </View>
 
-        <Pressable style={styles.recenterButton} onPress={handleRecenter}>
-          <Feather name="crosshair" size={16} color={colors.primary} />
-          <Text style={styles.recenterText}>Re-center Route</Text>
-        </Pressable>
+        {routeFailed && (
+          <View style={styles.routeErrorBanner}>
+            <Feather name="alert-triangle" size={14} color={colors.secondary} />
+            <Text style={styles.routeErrorText}>
+              Route could not be drawn for this trip.
+            </Text>
+          </View>
+        )}
+
+        {trip?.status === "active" && (
+          <Pressable
+            style={styles.completeButton}
+            onPress={handleCompleteTrip}
+            disabled={completing}
+          >
+            {completing ? (
+              <ActivityIndicator color="#ffffff" />
+            ) : (
+              <>
+                <Feather name="flag" size={16} color="#ffffff" />
+                <Text style={styles.completeText}>Complete Trip</Text>
+              </>
+            )}
+          </Pressable>
+        )}
       </ScrollView>
     </SafeAreaView>
   );
@@ -721,12 +1121,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
   },
   content: {
+    flex: 1,
     width: "100%",
     maxWidth: 560,
     alignSelf: "center",
-    paddingTop: spacing.md,
-    gap: spacing.md,
-    paddingBottom: spacing.xl,
+    gap: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
   },
   tripHeader: {
     flexDirection: "row",
@@ -813,8 +1214,8 @@ const styles = StyleSheet.create({
     height: 28,
     backgroundColor: colors.neutral.border,
   },
-  mapCard: {
-    height: 420,
+  mapArea: {
+    flex: 1,
     borderRadius: borderRadius.lg,
     overflow: "hidden",
     backgroundColor: colors.tertiaryLight,
@@ -850,29 +1251,185 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: spacing.sm,
+    padding: spacing.sm,
     backgroundColor: colors.tertiaryLight,
     borderRadius: borderRadius.md,
-    padding: spacing.sm,
   },
-  trackingText: {
+  trackingOverlay: {
+    position: "absolute",
+    top: spacing.sm,
+    left: spacing.sm,
+    right: spacing.sm,
+    backgroundColor: "rgba(255, 255, 255, 0.94)",
+  },  trackingText: {
     flex: 1,
     fontSize: typography.size.xs,
     color: colors.neutral.body,
   },
-  recenterButton: {
+  groupSubtitle: {
+    fontSize: typography.size.xs,
+    color: colors.neutral.body,
+  },
+  groupTitle: {
+    fontSize: typography.size.md,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.primary,
+  },
+  sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: colors.neutral.card,
+    borderTopLeftRadius: borderRadius.lg,
+    borderTopRightRadius: borderRadius.lg,
+    borderWidth: 1,
+    borderBottomWidth: 0,
+    borderColor: colors.neutral.border,
+    paddingHorizontal: spacing.md,
+    shadowColor: "#0F2942",
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  sheetGrab: {
+    alignItems: "center",
+    paddingVertical: spacing.xs,
+  },
+  sheetHandle: {
+    width: 44,
+    height: 4,
+    borderRadius: borderRadius.full,
+    backgroundColor: colors.neutral.border,
+  },
+  sheetTitleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingBottom: spacing.xs,
+  },
+  sheetTitles: {
+    gap: 2,
+  },
+  sheetContent: {
+    paddingBottom: spacing.md,
+  },
+  sheetRows: {
+    maxHeight: 190,
+  },
+  groupEmpty: {
+    fontSize: typography.size.xs,
+    color: colors.neutral.body,
+  },
+  memberRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  memberAvatar: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  memberAvatarText: {
+    fontSize: typography.size.xs,
+    fontFamily: typography.fontFamily.bold,
+    color: "#ffffff",
+  },
+  memberInfo: {
+    flex: 1,
+    minWidth: 0,
+  },
+  memberNameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.xs,
+  },
+  memberName: {
+    fontSize: typography.size.sm,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.primary,
+  },
+  memberStatus: {
+    fontSize: typography.size.xs,
+    color: colors.neutral.body,
+  },
+  livePill: {
+    backgroundColor: colors.secondaryLight,
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.xs,
+    paddingVertical: 2,
+  },
+  livePillText: {
+    fontSize: 9,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.secondary,
+  },
+  offlineText: {
+    fontSize: 9,
+    fontFamily: typography.fontFamily.bold,
+    color: colors.neutral.body,
+  },
+  recenterFab: {
+    position: "absolute",
+    top: spacing.sm,
+    left: spacing.sm,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.neutral.card,
+    borderWidth: 1,
+    borderColor: colors.neutral.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  etaOverlay: {
+    position: "absolute",
+    left: spacing.sm,
+    right: spacing.sm,
+    bottom: spacing.sm,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+  },
+  etaOverlayPos: {
+    bottom: 86,
+    right: 64,
+  },
+  etaChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "rgba(15, 41, 66, 0.92)",
+    borderRadius: borderRadius.full,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 4,
+  },
+  etaChipDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  etaChipText: {
+    fontSize: 11,
+    fontFamily: typography.fontFamily.bold,
+    color: "#ffffff",
+  },
+  completeButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: spacing.xs,
-    backgroundColor: colors.neutral.card,
-    borderWidth: 1,
-    borderColor: colors.neutral.border,
+    backgroundColor: colors.tertiary,
     borderRadius: borderRadius.md,
     paddingVertical: spacing.sm,
   },
-  recenterText: {
+  completeText: {
     fontSize: typography.size.sm,
-    fontFamily: typography.fontFamily.medium,
-    color: colors.primary,
+    fontFamily: typography.fontFamily.bold,
+    color: "#ffffff",
   },
 });

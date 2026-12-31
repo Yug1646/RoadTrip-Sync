@@ -16,3 +16,11 @@ export async function updateCurrentUser(
     body: JSON.stringify(payload),
   });
 }
+
+//? Register this device's Expo push token (arrival alerts reach the user here)
+export async function savePushToken(token: string): Promise<void> {
+  await apiFetch("/api/users/me/push-token", {
+    method: "POST",
+    body: JSON.stringify({ token }),
+  });
+}
