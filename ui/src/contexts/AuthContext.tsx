@@ -10,8 +10,10 @@ import {
 //? Services
 import { connectSocket } from "@/services/socket";
 import { loadToken, clearToken } from "@/services/token";
-import { getCurrentUser } from "@/services/users";
+import { getCurrentUser, savePushToken } from "@/services/users";
 import { ApiError } from "@/services/api";
+import * as Notifications from "expo-notifications";
+import Constants from "expo-constants";
 
 //? Types
 import type { UserProfile } from "@/types/user";
@@ -56,6 +58,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAuthReady(true);
     });
   }, []);
+
+  //? Register this device for push notifications once signed in — arrival
+  //? alerts are delivered here even when the app is closed. Expo Go on
+  //? Android can't do remote push; failures are logged and harmless.
+  useEffect(() => {
+    if (!user) return;
+    (async () => {
+      try {
+        const existing = await Notifications.getPermissionsAsync();
+        let status = existing.status;
+        if (status !== "granted") {
+          const request = await Notifications.requestPermissionsAsync();
+          status = request.status;
+        }
+        if (status !== "granted") {
+          console.log("PUSH: permission not granted — arrival alerts skipped");
+          return;
+        }
+        const projectId = (Constants.expoConfig?.extra as Record<string, Record<string, string>> | undefined)?.eas?.projectId;
+        const push = await Notifications.getExpoPushTokenAsync(
+          projectId ? { projectId } : undefined,
+        );
+        await savePushToken(push.data);
+        console.log("PUSH: registered", push.data.slice(0, 18) + "…");
+      } catch (error) {
+        console.log(
+          "PUSH: registration unavailable here:",
+          error instanceof Error ? error.message : error,
+        );
+      }
+    })();
+  }, [user?.userId]);
 
   const signIn = (profile: UserProfile) => {
     setSessionExpired(false);

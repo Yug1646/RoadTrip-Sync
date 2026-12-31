@@ -1,5 +1,5 @@
 //? React & React Native
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Platform,
@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 //? Expo
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter, useFocusEffect } from "expo-router";
 import Feather from "@expo/vector-icons/Feather";
 import * as Clipboard from "expo-clipboard";
 
@@ -214,7 +214,13 @@ export default function DetailsScreen() {
       });
     };
 
+    const handleArrival = (data: { username?: string }) => {
+      setNotice(
+        `${data.username ?? "A member"} has arrived at the destination 🏁`,
+      );
+    };
     socket.on("trip:error", handleTripError);
+    socket.on("trip:arrival", handleArrival);
     if (socket.connected) joinRoom();
     loadLobby();
 
@@ -226,9 +232,24 @@ export default function DetailsScreen() {
     socket.on("connect", handleReconnect);
     return () => {
       socket.off("trip:error", handleTripError);
+      socket.off("trip:arrival", handleArrival);
       socket.off("connect", handleReconnect);
     };
   }, [tripId]);
+
+  //? Refetch on focus — returning from Live Map after completing must
+  //? never show a stale ACTIVE status
+  useFocusEffect(
+    useCallback(() => {
+      if (!tripId) return;
+      getTripById(tripId)
+        .then(setTrip)
+        .catch(() => {});
+      getTripVehicles(tripId)
+        .then(setVehicles)
+        .catch(() => {});
+    }, [tripId]),
+  );
 
   return (
     <SafeAreaView style={styles.screen}>

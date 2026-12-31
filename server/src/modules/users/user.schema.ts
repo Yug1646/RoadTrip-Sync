@@ -23,3 +23,10 @@ export const updateProfileSchema = z
   });
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+
+//? Expo push token from the app (arrival alerts)
+export const savePushTokenSchema = z.object({
+  token: z.string().min(10).max(255),
+});
+
+export type SavePushTokenInput = z.infer<typeof savePushTokenSchema>;
